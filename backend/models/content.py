@@ -35,7 +35,8 @@ class CurrentAffair(BaseModel):
     body: str
     category: str  # "GS-2", "Prelims Pointer", ...
     priority: str  # must_read | important | useful | low
-    section: str = "National"  # National | International | Economy | Polity & Governance | Environment | Science & Tech | Sports & Awards | Editorial
+    section: str = "National"
+    is_live: bool = False  # pulsing LIVE tag on the news desk  # National | International | Economy | Polity & Governance | Environment | Science & Tech | Sports & Awards | Editorial
     gs_tags: list[str] = []
     key_points: list[str] = []
     source: str = ""
@@ -198,6 +199,7 @@ class MainsQuestion(BaseModel):
 
 class MainsSubmit(BaseModel):
     answer_text: str
+    lang: str = "en"
 
 
 class RubricItem(BaseModel):
@@ -431,3 +433,9 @@ class Leaderboard(BaseModel):
 class SectionCount(BaseModel):
     section: str
     count: int
+
+
+class NewsQuizOut(BaseModel):
+    date: str
+    test: "TestSeriesOut"
+    stories: list[str]

@@ -52,6 +52,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     "media": [IndexModel([("storage_path", ASCENDING)], name="storage_path")],
     "materials": [IndexModel([("created_at", DESCENDING)], name="created_desc")],
     "translations": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
+    "daily_quizzes": [IndexModel([("date", ASCENDING)], name="date", unique=True)],
     "site_settings": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
 }
 

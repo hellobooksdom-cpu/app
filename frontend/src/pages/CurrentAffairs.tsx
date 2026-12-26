@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { youtubeEmbed } from "@/components/Media";
+import type { NewsQuizOut } from "@/lib/types";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { CalendarDays, ChevronDown, Flame, Newspaper, Search, X } from "lucide-react";
+import { CalendarDays, ChevronDown, Flame, Loader2, Newspaper, PlayCircle, Search, Trophy, X } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { useLang, withLang } from "@/lib/lang";
 import type { CurrentAffair, SectionCount } from "@/lib/types";
@@ -25,14 +28,35 @@ const PRIORITY = [["must_read", "🔥 Must Read"], ["important", "Important"], [
 const DATES: [number | null, string][] = [[0, "Today"], [2, "Last 3 days"], [6, "This week"], [29, "This month"], [null, "All dates"]];
 
 export function heroImage(ca: CurrentAffair): string | null {
-  return ca.media?.find((m) => m.kind === "image")?.url ?? null;
+  const img = ca.media?.find((m) => m.kind === "image")?.url;
+  if (img) return img;
+  const yt = ca.media?.map((m) => youtubeEmbed(m.url)).find(Boolean);
+  return yt ? `https://img.youtube.com/vi/${yt.split("/").pop()}/hqdefault.jpg` : null;
 }
 
-function Thumb({ ca, className }: { ca: CurrentAffair; className?: string }) {
+export function LiveDot({ label = "LIVE", className = "" }: { label?: string; className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-white", className)} data-testid="live-badge">
+      <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-white opacity-90" /><span className="relative inline-flex size-2 rounded-full bg-white" /></span>
+      {label}
+    </span>
+  );
+}
+
+function Thumb({ ca, className, playVideo = false }: { ca: CurrentAffair; className?: string; playVideo?: boolean }) {
   const img = heroImage(ca);
   const color = SECTION_COLOR[ca.section] ?? "#0284C7";
+  const video = ca.media?.find((m) => m.kind === "video");
+  if (playVideo && video && !youtubeEmbed(video.url)) {
+    return <video src={video.url} autoPlay muted loop playsInline className={cn("w-full object-cover", className)} data-testid="lead-video" />;
+  }
   return img ? (
-    <img src={img} alt={ca.title} className={cn("w-full object-cover", className)} loading="lazy" />
+    <div className="relative">
+      <img src={img} alt={ca.title} className={cn("w-full object-cover", className)} loading="lazy" />
+      {video && <PlayCircle className="absolute left-1/2 top-1/2 size-12 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-lg" />}
+    </div>
+  ) : video ? (
+    <div className={cn("flex w-full items-center justify-center bg-slate-900", className)}><PlayCircle className="size-12 text-white/80" /></div>
   ) : (
     <div className={cn("flex w-full items-end p-4", className)} style={{ background: `linear-gradient(135deg, ${color}22, ${color}55)` }}>
       <Newspaper className="size-8" style={{ color }} />
@@ -46,7 +70,7 @@ function Meta({ ca, lang }: { ca: CurrentAffair; lang: string }) {
       <span style={{ color: SECTION_COLOR[ca.section] }}>{sectionLabel(ca.section, lang)}</span>
       <span className="text-slate-300">•</span>
       <span className="flex items-center gap-1 text-slate-400"><CalendarDays className="size-3" />{ca.date}</span>
-      {ca.priority === "must_read" && <span className="rounded bg-rose-600 px-1.5 py-0.5 text-white">Must Read</span>}
+      {ca.is_live ? <LiveDot /> : ca.priority === "must_read" && <span className="rounded bg-rose-600 px-1.5 py-0.5 text-white">Must Read</span>}
       {ca.read && <span className="text-emerald-600">✓</span>}
     </div>
   );
@@ -101,11 +125,27 @@ export default function CurrentAffairs() {
   const list = useQuery({
     queryKey: ["current-affairs", params.toString(), lang],
     queryFn: () => apiGet<CurrentAffair[]>(withLang(`/current-affairs${filtered ? `?${params}` : ""}`, lang)),
+    refetchInterval: 30_000,
   });
+  const quiz = useQuery({ queryKey: ["news-quiz", "today"], queryFn: () => apiGet<NewsQuizOut>("/news-quiz/today"), staleTime: 300_000, retry: 1 });
+  // Live desk: announce stories that arrive while the page is open.
+  const known = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!list.data || filtered) return;
+    if (known.current) {
+      const fresh = list.data.filter((d) => !known.current!.has(d.id));
+      fresh.forEach((d) => toast(`🔴 New: ${d.title}`, { action: { label: "Read", onClick: () => window.location.assign(`/current-affairs/${d.id}`) } }));
+    }
+    known.current = new Set(list.data.map((d) => d.id));
+  }, [list.data, filtered]);
+  const [, tick] = useState(0);
+  useEffect(() => { const id = setInterval(() => tick((x) => x + 1), 15_000); return () => clearInterval(id); }, []);
+  const ago = list.dataUpdatedAt ? Math.max(0, Math.round((Date.now() - list.dataUpdatedAt) / 1000)) : 0;
   const sections = useQuery({ queryKey: ["current-affairs", "sections"], queryFn: () => apiGet<SectionCount[]>("/current-affairs/sections") });
   const breaking = useQuery({
     queryKey: ["current-affairs", "breaking", lang],
     queryFn: () => apiGet<CurrentAffair[]>(withLang("/current-affairs?priority=must_read&limit=8", lang)),
+    refetchInterval: 30_000,
   });
 
   const data = list.data ?? [];
@@ -140,7 +180,10 @@ export default function CurrentAffairs() {
       {/* Masthead */}
       <div className="flex flex-wrap items-end justify-between gap-4 border-b-4 border-double border-slate-900 pb-4 pt-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{today}</p>
+          <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+            {today} <LiveDot label={lang === "hi" ? "लाइव" : "LIVE"} />
+            <span className="normal-case tracking-normal text-slate-400" data-testid="ca-updated-ago">{list.isFetching ? "updating…" : `updated ${ago < 60 ? `${ago}s` : `${Math.round(ago / 60)}m`} ago`}</span>
+          </p>
           <h1 className="font-heading text-5xl font-bold tracking-tight text-slate-900">{lang === "hi" ? "कलाम न्यूज़ डेस्क" : "Kalam News Desk"}</h1>
           <p className="text-sm text-slate-500">{lang === "hi" ? "UPSC के नज़रिए से आज की हर ज़रूरी ख़बर" : "Every story that matters — read through the UPSC lens."}</p>
         </div>
@@ -195,10 +238,10 @@ export default function CurrentAffairs() {
           {/* Lead + top stories */}
           <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <Link to={`/current-affairs/${lead.id}`} data-testid="ca-lead-story" className="group relative overflow-hidden rounded-2xl bg-slate-900 lg:col-span-8">
-              <Thumb ca={lead} className="h-[420px] opacity-90 transition-transform duration-700 group-hover:scale-[1.03]" />
+              <Thumb ca={lead} playVideo className="h-[420px] opacity-90 transition-transform duration-700 group-hover:scale-[1.03]" />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent" />
               <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
-                <span className="rounded px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-white" style={{ background: SECTION_COLOR[lead.section] }}>{sectionLabel(lead.section, lang)}</span>
+                <span className="flex items-center gap-2">{lead.is_live && <LiveDot />}<span className="rounded px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-white" style={{ background: SECTION_COLOR[lead.section] }}>{sectionLabel(lead.section, lang)}</span></span>
                 <h2 className="mt-3 font-heading text-3xl font-bold leading-tight text-white sm:text-4xl">{lead.title}</h2>
                 <p className="mt-2 line-clamp-2 max-w-2xl text-slate-200">{lead.summary}</p>
               </div>
@@ -216,6 +259,26 @@ export default function CurrentAffairs() {
                 ))}
               </ol>
             </aside>
+          </section>
+
+          {/* Daily News Quiz */}
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-600 p-6 text-white shadow-lg" data-testid="news-quiz-banner">
+            <div className="flex items-center gap-4">
+              <Trophy className="size-10 shrink-0" />
+              <div>
+                <p className="text-xs font-black uppercase tracking-[0.2em] text-white/80">{lang === "hi" ? "दैनिक न्यूज़ क्विज़" : "Daily News Quiz"} · {quiz.data?.date ?? ""}</p>
+                <p className="font-heading text-2xl font-bold">{lang === "hi" ? "आज की ख़बरों पर 10 प्रश्न — लीडरबोर्ड पर अपनी रैंक देखें" : "10 questions on today's stories — climb the daily leaderboard"}</p>
+              </div>
+            </div>
+            {quiz.data ? (
+              <Link to={`/test-series/${quiz.data.test.id}`} data-testid="news-quiz-start" className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-rose-600 transition-transform hover:-translate-y-0.5">
+                {lang === "hi" ? "क्विज़ शुरू करें" : "Take today's quiz"} →
+              </Link>
+            ) : quiz.isError ? (
+              <span className="text-sm text-white/90">Quiz unavailable right now</span>
+            ) : (
+              <span className="flex items-center gap-2 text-sm font-semibold" data-testid="news-quiz-preparing"><Loader2 className="size-4 animate-spin" /> Preparing today's quiz…</span>
+            )}
           </section>
 
           {/* Section blocks */}

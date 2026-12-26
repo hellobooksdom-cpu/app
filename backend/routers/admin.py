@@ -250,3 +250,39 @@ async def overview():
         most_missed=missed,
         signups=signups,
     )
+
+
+# --- AI cover image for a news story ---
+
+@router.post("/current-affairs/{ca_id}/cover")
+async def generate_cover(ca_id: str, admin: dict = Depends(require_admin)):
+    from lib.ai import generate_cover_image
+    ca = await db.current_affairs.find_one({"id": ca_id})
+    if not ca:
+        raise HTTPException(404, "story not found")
+    try:
+        data, mime = await generate_cover_image(ca["title"], ca.get("summary", ""), ca.get("section", "National"))
+    except Exception as exc:
+        raise HTTPException(502, f"image generation failed: {exc}") from exc
+    ext = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}.get(mime, "png")
+    path = f"{APP_NAME}/uploads/{admin['id']}/cover-{uuid.uuid4()}.{ext}"
+    try:
+        result = await run_in_threadpool(put_object, path, data, mime)
+    except Exception as exc:
+        raise HTTPException(502, f"storage upload failed: {exc}") from exc
+    url = f"/api/files/{result['path']}"
+    await db.media.insert_one({
+        "id": str(uuid.uuid4()), "owner_id": admin["id"], "storage_path": result["path"], "url": url,
+        "original_filename": f"ai-cover-{ca_id}.{ext}", "content_type": mime, "size": result.get("size", len(data)),
+        "is_deleted": False, "created_at": datetime.now(timezone.utc),
+    })
+    media = [{"kind": "image", "url": url, "caption": "AI-generated illustration"}] + [m for m in ca.get("media", []) if m.get("caption") != "AI-generated illustration"]
+    await db.current_affairs.update_one({"id": ca_id}, {"$set": {"media": media}})
+    return {"url": url, "media": media}
+
+
+@router.post("/news-quiz/regenerate")
+async def regenerate_news_quiz():
+    from routers.news_quiz import build_quiz
+    quiz = await build_quiz(today_iso(), replace=True)
+    return {"test_id": quiz["test_id"], "stories": quiz["stories"]}

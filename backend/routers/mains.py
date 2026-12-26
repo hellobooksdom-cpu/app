@@ -66,8 +66,10 @@ def _normalize(raw: dict) -> MainsEvaluation:
 
 
 @router.get("/questions", response_model=list[MainsQuestion])
-async def list_mains(limit: int = 10):
-    docs = await db.mains_questions.find().sort("date", -1).to_list(limit)
+async def list_mains(limit: int = 10, lang: str | None = None):
+    from lib.i18n import translate_docs
+    docs = await db.mains_questions.find({}, {"_id": 0}).sort("date", -1).to_list(limit)
+    await translate_docs(docs, ["question_text", "topic", "directive"], lang)
     return [MainsQuestion(**d) for d in docs]
 
 
@@ -108,7 +110,7 @@ async def submit_answer(question_id: str, input: MainsSubmit, user: dict = Depen
     word_count = len(answer_text.split())
 
     try:
-        raw = await evaluate_mains_answer(question["question_text"], question["marks"], question["word_limit"], answer_text)
+        raw = await evaluate_mains_answer(question["question_text"], question["marks"], question["word_limit"], answer_text, input.lang)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"evaluation AI unavailable: {exc}") from exc
 
@@ -121,6 +123,7 @@ async def submit_answer(question_id: str, input: MainsSubmit, user: dict = Depen
         "word_count": word_count,
         "submitted_at": utcnow(),
         "evaluation": evaluation.model_dump(),
+        "lang": input.lang,
     }
     await db.mains_answers.insert_one(doc)
     user = await touch_activity(user)

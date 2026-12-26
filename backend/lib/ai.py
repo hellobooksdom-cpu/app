@@ -67,12 +67,16 @@ def _extract_json(text: str) -> dict:
     return json.loads(text[start : end + 1])
 
 
-async def evaluate_mains_answer(question_text: str, marks: int, word_limit: int, answer_text: str) -> dict:
+async def evaluate_mains_answer(question_text: str, marks: int, word_limit: int, answer_text: str, lang: str = "en") -> dict:
     prompt = (
         f"QUESTION ({marks} marks, word limit {word_limit}):\n{question_text}\n\n"
         f"ASPIRANT'S ANSWER:\n{answer_text}\n\n"
         "Evaluate it now. Return only the JSON object."
     )
+    if lang == "hi":
+        prompt += ("\nThe aspirant writes in Hindi Medium. Evaluate the Hindi answer on its merits (do not penalise for Hindi). "
+                   "Write ALL comment, key_findings, upgrade_plan (title/detail/example) and summary text in clear Hindi (Devanagari). "
+                   "Keep the 'criterion' names and 'band_label' values exactly in English as specified.")
     reply = await _chat(f"mains-eval-{uuid.uuid4()}", MAINS_SYSTEM).send_message(UserMessage(text=prompt))
     return _extract_json(reply)
 
@@ -134,3 +138,40 @@ async def translate_batch(texts: list[str], lang: str) -> list[str]:
     if len(out) != len(texts):
         raise ValueError("translation count mismatch")
     return [str(x) for x in out]
+
+
+async def generate_cover_image(title: str, summary: str, section: str) -> tuple[bytes, str]:
+    """Nano Banana editorial news cover — returns (bytes, mime)."""
+    import base64
+    chat = LlmChat(
+        api_key=os.environ["EMERGENT_LLM_KEY"],
+        session_id=f"cover-{uuid.uuid4()}",
+        system_message="You create editorial news cover images.",
+    ).with_model("gemini", "gemini-3.1-flash-image-preview").with_params(modalities=["image", "text"])
+    prompt = (
+        f"Create a photorealistic editorial news cover photo (16:9, landscape) for an Indian news story in the '{section}' section.\n"
+        f"Headline: {title}\nContext: {summary[:400]}\n"
+        "Style: high-quality news-agency photography, natural light, Indian context where relevant, no text, no logos, no watermarks, no captions, no recognisable real faces."
+    )
+    _text, images = await chat.send_message_multimodal_response(UserMessage(text=prompt))
+    if not images:
+        raise ValueError("no image returned")
+    img = images[0]
+    return base64.b64decode(img["data"]), img.get("mime_type", "image/png")
+
+
+NEWS_QUIZ_SYSTEM = PDF_SYSTEM.replace(
+    "You convert raw text extracted from a UPSC / competitive-exam question paper or study PDF into structured MCQs.",
+    "You are a UPSC current-affairs quiz setter. From the news stories given, FRAME fresh UPSC Prelims-style MCQs (statement-based, pairs, and direct) testing the facts and static links in those stories. Add \"ca_index\" (the 0-based story index the question is about) to every question.",
+)
+
+
+async def generate_news_quiz(stories: list[dict], count: int = 10) -> list[dict]:
+    chat = LlmChat(
+        api_key=os.environ["EMERGENT_LLM_KEY"],
+        session_id=f"newsquiz-{uuid.uuid4()}",
+        system_message=NEWS_QUIZ_SYSTEM,
+    ).with_model("gemini", "gemini-3-flash-preview")
+    text = "\n\n".join(f"[{i}] {s['title']}\n{s['summary']}\n{s['body'][:1200]}" for i, s in enumerate(stories))
+    reply = await chat.send_message(UserMessage(text=f"Frame exactly {count} MCQs spread across these stories.\n\n{text}\n\nReturn only the JSON object."))
+    return _extract_json(reply).get("questions", [])

@@ -8,7 +8,7 @@ import type { AttemptResult, CurrentAffair, CurrentAffairDetail } from "@/lib/ty
 import { PageLoader } from "@/components/AppShell";
 import Mcq from "@/components/Mcq";
 import { MediaView } from "@/components/Media";
-import { SECTION_COLOR, sectionLabel } from "@/pages/CurrentAffairs";
+import { LiveDot, SECTION_COLOR, sectionLabel } from "@/pages/CurrentAffairs";
 
 export default function CaArticle() {
   const { caId } = useParams<{ caId: string }>();
@@ -17,6 +17,7 @@ export default function CaArticle() {
   const detail = useQuery({
     queryKey: ["current-affairs", "detail", caId, lang],
     queryFn: () => apiGet<CurrentAffairDetail>(withLang(`/current-affairs/${caId}`, lang)),
+    refetchInterval: 30_000,
   });
   const section = detail.data?.affair.section;
   const related = useQuery({
@@ -39,7 +40,7 @@ export default function CaArticle() {
     <div className="grid grid-cols-1 gap-10 lg:grid-cols-12" data-testid="ca-article-page">
       <article className="lg:col-span-8">
         <Link to="/current-affairs" data-testid="ca-article-back" className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft className="size-4" /> News Desk</Link>
-        <p className="mt-4 text-xs font-black uppercase tracking-[0.2em]" style={{ color }}>{sectionLabel(a.section, lang)} · {a.category}</p>
+        <p className="mt-4 flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em]" style={{ color }}>{a.is_live && <LiveDot label={lang === "hi" ? "लाइव अपडेट" : "Live updates"} />}{sectionLabel(a.section, lang)} · {a.category}</p>
         <h1 className="mt-2 font-heading text-4xl font-bold leading-tight text-slate-900 sm:text-5xl" data-testid="ca-article-title">{a.title}</h1>
         <p className="mt-4 border-l-4 pl-4 text-lg leading-relaxed text-slate-600" style={{ borderColor: color }}>{a.summary}</p>
         <div className="mt-4 flex flex-wrap items-center gap-3 border-y border-slate-200 py-3 text-xs text-slate-500">

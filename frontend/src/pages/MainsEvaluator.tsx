@@ -8,6 +8,13 @@ import { PageLoader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { useLang, withLang } from "@/lib/lang";
+
+const CRITERIA_HI: Record<string, string> = {
+  "Hook & Intro": "आकर्षक भूमिका", "Core Thesis & Direct Answer": "मूल तर्क एवं सीधा उत्तर",
+  "Institutional & Constitutional Backing": "संस्थागत एवं संवैधानिक आधार", "Current Affairs & Case Examples": "समसामयिकी एवं उदाहरण",
+  "Structural Flow & Headings": "संरचना एवं शीर्षक", "Language & Tone": "भाषा एवं शैली", "Forward-looking Conclusion": "दूरदर्शी निष्कर्ष",
+};
 
 const SCAN_STEPS = [
   "Reading your script…",
@@ -18,13 +25,15 @@ const SCAN_STEPS = [
 
 export default function MainsEvaluator() {
   const queryClient = useQueryClient();
+  const lang = useLang();
+  const hi = lang === "hi";
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
   const [scanStep, setScanStep] = useState(0);
 
   const questions = useQuery({
-    queryKey: ["mains", "questions"],
-    queryFn: () => apiGet<MainsQuestion[]>("/mains/questions"),
+    queryKey: ["mains", "questions", lang],
+    queryFn: () => apiGet<MainsQuestion[]>(withLang("/mains/questions", lang)),
   });
 
   // Default to today's question (the list is date-desc, so today is first when seeded).
@@ -45,7 +54,7 @@ export default function MainsEvaluator() {
   const over = selected ? words > selected.word_limit : false;
 
   const submit = useMutation({
-    mutationFn: () => apiPost<MainsAnswerOut>(`/mains/questions/${selectedId}/submit`, { answer_text: answer }),
+    mutationFn: () => apiPost<MainsAnswerOut>(`/mains/questions/${selectedId}/submit`, { answer_text: answer, lang }),
     onSuccess: (res) => {
       toast.success(`Evaluated — band ${res.evaluation.band}/10 (${res.evaluation.band_label})`);
       queryClient.invalidateQueries({ queryKey: ["mains", "my-answers"] });
@@ -123,7 +132,9 @@ export default function MainsEvaluator() {
                 <div className="mt-5 space-y-2">
                   <Textarea
                     data-testid="mains-answer-textarea"
-                    placeholder="Structure it: hook with a fact or image, thesis in the first paragraph, institutional backing (articles, committees), 1-2 current-affairs cases, and a forward-looking conclusion…"
+                    lang={hi ? "hi" : "en"}
+                    placeholder={hi ? "हिंदी में उत्तर लिखें — भूमिका, मुख्य तर्क, संवैधानिक/संस्थागत आधार, समसामयिक उदाहरण और दूरदर्शी निष्कर्ष…" : "Structure it: hook with a fact or image, thesis in the first paragraph, institutional backing (articles, committees), 1-2 current-affairs cases, and a forward-looking conclusion…"}
+                    
                     className="min-h-[280px] text-[15px] leading-relaxed"
                     value={answer}
                     onChange={(e) => setAnswer(e.target.value)}
@@ -146,10 +157,10 @@ export default function MainsEvaluator() {
                   {submit.isPending ? (
                     <><Loader2 className="size-5 animate-spin" /> Evaluating — usually under a minute</>
                   ) : (
-                    <><Sparkles className="size-5" /> Evaluate my answer</>
+                    <><Sparkles className="size-5" /> {hi ? "मेरे उत्तर का मूल्यांकन करें" : "Evaluate my answer"}</>
                   )}
                 </Button>
-                {words < 30 && <p className="mt-2 text-center text-xs text-slate-400">Write at least 30 words to unlock evaluation.</p>}
+                {words < 30 && <p className="mt-2 text-center text-xs text-slate-400">{hi ? "मूल्यांकन के लिए कम से कम 30 शब्द लिखें।" : "Write at least 30 words to unlock evaluation."}</p>}
               </>
             )}
           </div>
@@ -215,7 +226,7 @@ export default function MainsEvaluator() {
                     {submit.data.evaluation.rubric.map((r) => (
                       <div key={r.criterion}>
                         <div className="flex items-center justify-between text-sm">
-                          <span className="font-medium text-slate-700">{r.criterion}</span>
+                          <span className="font-medium text-slate-700">{hi ? CRITERIA_HI[r.criterion] ?? r.criterion : r.criterion}</span>
                           <span className={cn("font-mono text-xs font-bold", r.score >= 7 ? "text-emerald-700" : r.score >= 5 ? "text-amber-700" : "text-rose-600")}>
                             {r.score}/{r.max}
                           </span>

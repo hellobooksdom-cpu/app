@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MediaView, UploadButton, kindFromType } from "@/components/Media";
 
-export type FieldType = "text" | "textarea" | "number" | "select" | "lines" | "options" | "media" | "file" | "ids";
+export type FieldType = "bool" | "text" | "textarea" | "number" | "select" | "lines" | "options" | "media" | "file" | "ids";
 export interface Field {
   key: string;
   label: string;
@@ -46,6 +46,13 @@ function emptyFor(fields: Field[]): Row {
 function FieldInput({ field, value, onChange }: { field: Field; value: unknown; onChange: (v: unknown) => void }) {
   const tid = `admin-field-${field.key}`;
   switch (field.type) {
+    case "bool":
+      return (
+        <label className="flex items-center gap-2 text-sm">
+          <input data-testid={tid} type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-rose-600" />
+          {field.label}
+        </label>
+      );
     case "textarea":
       return <Textarea data-testid={tid} className="min-h-[110px]" value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />;
     case "number":
@@ -113,11 +120,12 @@ function FieldInput({ field, value, onChange }: { field: Field; value: unknown; 
 
 // Generic list + create/edit/delete for one admin-managed collection.
 export default function CrudSection({
-  collection, title, fields, display, preview,
+  collection, title, fields, display, preview, rowActions,
 }: {
   collection: string; title: string; fields: Field[];
   display: (row: Row) => { primary: string; secondary?: string };
   preview?: (row: Row) => React.ReactNode;
+  rowActions?: (row: Row) => React.ReactNode;
 }) {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -166,6 +174,7 @@ export default function CrudSection({
                 <p className="truncate text-sm font-medium text-slate-800">{d.primary}</p>
                 {d.secondary && <p className="truncate text-xs text-slate-500">{d.secondary}</p>}
               </div>
+              {rowActions?.(r)}
               <button data-testid={`admin-edit-${r.id}`} onClick={() => setEditing({ ...r })} className="rounded-lg p-2 text-slate-500 hover:bg-sky-50 hover:text-sky-700"><Pencil className="size-4" /></button>
               <button data-testid={`admin-delete-${r.id}`} onClick={() => { if (window.confirm("Delete this permanently?")) remove.mutate(r.id); }}
                 className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="size-4" /></button>

@@ -69,9 +69,13 @@ async def mark_read(ca_id: str, user: dict = Depends(require_user)):
     affair = await db.current_affairs.find_one({"id": ca_id})
     if not affair:
         raise HTTPException(status_code=404, detail="current affair not found")
-    first = await db.ca_reads.find_one({"user_id": user["id"], "ca_id": ca_id}) is None
-    if first:
-        await db.ca_reads.insert_one({"user_id": user["id"], "ca_id": ca_id, "read_at": utcnow()})
+    # Atomic upsert: concurrent duplicate requests can't race into a duplicate-key error.
+    res = await db.ca_reads.update_one(
+        {"user_id": user["id"], "ca_id": ca_id},
+        {"$setOnInsert": {"user_id": user["id"], "ca_id": ca_id, "read_at": utcnow()}},
+        upsert=True,
+    )
+    if res.upserted_id is not None:
         user = await touch_activity(user)
         await add_xp(user, 2)
     return {"ok": True, "read": True}

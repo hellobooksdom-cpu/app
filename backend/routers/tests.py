@@ -35,7 +35,7 @@ def _out(doc: dict) -> TestSeriesOut:
 
 @router.get("", response_model=list[TestSeriesOut])
 async def list_tests():
-    docs = await db.tests.find({"owner_id": None}).sort("created_at", -1).to_list(100)
+    docs = await db.tests.find({"owner_id": None, "kind": {"$ne": "daily_quiz"}}).sort("created_at", -1).to_list(100)
     return [_out(d) for d in docs]
 
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate } from "react-router-dom";
 import { toast } from "sonner";
-import { FileUp, Loader2, Plus, Trash2, X } from "lucide-react";
+import { FileUp, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { ApiError, apiDelete, apiGet, apiPost, apiPut, apiUpload } from "@/lib/api";
 import type { AdminOverview, MediaFile, PdfDraft, PdfDraftQuestion, SiteSettings } from "@/lib/types";
@@ -25,6 +25,7 @@ const CA_FIELDS: Field[] = [
   { key: "category", label: "Category (GS-1/2/3/4, Prelims Pointer)", type: "text", required: true },
   { key: "priority", label: "Priority", type: "select", choices: ["must_read", "important", "useful", "low"] },
   { key: "section", label: "News section", type: "select", choices: ["National", "International", "Economy", "Polity & Governance", "Environment", "Science & Tech", "Sports & Awards", "Editorial"] },
+  { key: "is_live", label: "LIVE story (blinking red tag on the news desk)", type: "bool" },
   { key: "summary", label: "Summary", type: "textarea", required: true },
   { key: "body", label: "Full article (blank line = new paragraph)", type: "textarea", required: true },
   { key: "key_points", label: "Key points", type: "lines" },
@@ -78,6 +79,35 @@ const MAT_FIELDS: Field[] = [
   { key: "body", label: "Notes / article text", type: "textarea" },
 ];
 
+function CoverButton({ id, hasImage }: { id: string; hasImage: boolean }) {
+  const qc = useQueryClient();
+  const gen = useMutation({
+    mutationFn: () => apiPost<{ url: string }>(`/admin/current-affairs/${id}/cover`),
+    onSuccess: () => { toast.success("AI cover added to the story"); qc.invalidateQueries(); },
+    onError: (err) => toast.error((err instanceof ApiError && (err.body as { detail?: string } | null)?.detail) || "Cover generation failed"),
+  });
+  return (
+    <button data-testid={`admin-ai-cover-${id}`} disabled={gen.isPending} onClick={() => gen.mutate()}
+      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60 ${hasImage ? "text-slate-500 hover:bg-slate-100" : "bg-violet-50 text-violet-700 hover:bg-violet-100"}`}>
+      {gen.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />} {gen.isPending ? "Painting…" : hasImage ? "New AI cover" : "AI cover"}
+    </button>
+  );
+}
+
+function QuizRegenerate() {
+  const qc = useQueryClient();
+  const regen = useMutation({
+    mutationFn: () => apiPost<{ test_id: string }>("/admin/news-quiz/regenerate"),
+    onSuccess: () => { toast.success("Today's News Quiz rebuilt from the latest stories"); qc.invalidateQueries(); },
+    onError: () => toast.error("Could not rebuild the quiz"),
+  });
+  return (
+    <Button data-testid="admin-regenerate-quiz" variant="outline" className="rounded-full" disabled={regen.isPending} onClick={() => regen.mutate()}>
+      {regen.isPending ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} Rebuild today's News Quiz
+    </Button>
+  );
+}
+
 function Overview() {
   const { data } = useQuery({ queryKey: ["admin", "overview"], queryFn: () => apiGet<AdminOverview>("/admin/overview") });
   if (!data) return <PageLoader label="Crunching platform stats" />;
@@ -88,6 +118,7 @@ function Overview() {
   ] as [string, number][];
   return (
     <div className="space-y-6" data-testid="admin-overview">
+      <div className="flex justify-end"><QuizRegenerate /></div>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
         {tiles.map(([label, v]) => (
           <div key={label} className={card} data-testid={`admin-stat-${label.replace(/\s+/g, "-").toLowerCase()}`}>
@@ -320,7 +351,7 @@ export default function Admin() {
         <TabsContent value="overview" className="mt-6"><Overview /></TabsContent>
         <TabsContent value="site" className="mt-6"><SiteEditor /></TabsContent>
         <TabsContent value="pdf" className="mt-6"><PdfImporter /></TabsContent>
-        <TabsContent value="ca" className="mt-6"><CrudSection collection="current_affairs" title="Current Affairs" fields={CA_FIELDS} display={(r) => ({ primary: String(r.title), secondary: `${r.date} · ${r.section ?? ""} · ${r.priority} · ${(r.media as unknown[]).length} media` })} /></TabsContent>
+        <TabsContent value="ca" className="mt-6"><CrudSection collection="current_affairs" title="Current Affairs" fields={CA_FIELDS} rowActions={(r) => <CoverButton id={r.id} hasImage={(r.media as { kind: string }[]).some((m) => m.kind === "image")} />} display={(r) => ({ primary: String(r.title), secondary: `${r.date} · ${r.section ?? ""} · ${r.priority} · ${(r.media as unknown[]).length} media` })} /></TabsContent>
         <TabsContent value="questions" className="mt-6"><CrudSection collection="questions" title="Questions" fields={Q_FIELDS} display={(r) => ({ primary: String(r.question_text), secondary: `${r.id} · ${r.kind} · ${r.subject} · ${r.year ?? ""} · ans ${r.answer_key}` })} /></TabsContent>
         <TabsContent value="tests" className="mt-6"><CrudSection collection="tests" title="Tests" fields={TEST_FIELDS} display={(r) => ({ primary: String(r.title), secondary: `${(r.question_ids as string[]).length} Qs · ${r.duration_mins} min · ${r.kind}` })} /></TabsContent>
         <TabsContent value="mains" className="mt-6"><CrudSection collection="mains_questions" title="Mains Questions" fields={MAINS_FIELDS} display={(r) => ({ primary: String(r.question_text), secondary: `${r.date} · ${r.paper} · ${r.marks} marks` })} /></TabsContent>

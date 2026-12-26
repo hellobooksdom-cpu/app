@@ -28,6 +28,7 @@ export interface CurrentAffair {
   category: string;
   priority: CAPriority;
   section: string;
+  is_live: boolean;
   gs_tags: string[];
   key_points: string[];
   source: string;
@@ -306,3 +307,4 @@ export interface LeaderRow { rank: number; name: string; score: number; max_scor
 export interface Leaderboard { test_id: string; participants: number; rows: LeaderRow[]; my_rank: number | null; my_percentile: number | null }
 export interface SectionCount { section: string; count: number }
 export interface RevisionStart { test_id: string; question_count: number; subjects: string[] }
+export interface NewsQuizOut { date: string; test: TestSeriesOut; stories: string[] }
