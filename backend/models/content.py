@@ -27,6 +27,12 @@ class MediaItem(BaseModel):
 
 # --- Current affairs ---
 
+class LiveUpdate(BaseModel):
+    time: datetime = Field(default_factory=_now)
+    text: str
+    media_url: str = ""
+
+
 class CurrentAffair(BaseModel):
     id: str = Field(default_factory=_uuid)
     date: str  # YYYY-MM-DD
@@ -36,7 +42,8 @@ class CurrentAffair(BaseModel):
     category: str  # "GS-2", "Prelims Pointer", ...
     priority: str  # must_read | important | useful | low
     section: str = "National"
-    is_live: bool = False  # pulsing LIVE tag on the news desk  # National | International | Economy | Polity & Governance | Environment | Science & Tech | Sports & Awards | Editorial
+    is_live: bool = False  # pulsing LIVE tag on the news desk
+    updates: list[LiveUpdate] = []  # live-blog timeline, newest first  # National | International | Economy | Polity & Governance | Environment | Science & Tech | Sports & Awards | Editorial
     gs_tags: list[str] = []
     key_points: list[str] = []
     source: str = ""
@@ -316,7 +323,45 @@ class Testimonial(BaseModel):
     quote: str
 
 
+class BlockItem(BaseModel):
+    title: str = ""
+    body: str = ""
+    image_url: str = ""
+    link: str = ""
+
+
+class Block(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    type: str = "text"  # text | image | video | audio | features | cta | courses
+    title: str = ""
+    subtitle: str = ""
+    body: str = ""
+    media_url: str = ""
+    button_label: str = ""
+    button_link: str = ""
+    bg_color: str = "#FFFFFF"
+    text_color: str = "#0F172A"
+    items: list[BlockItem] = []
+    visible: bool = True
+
+
+class ProductLink(BaseModel):
+    name: str
+    url: str
+
+
 class SiteSettings(BaseModel):
+    brand_name: str = "KalamRobot"
+    brand_tag: str = "UPSC CSE · AI"
+    logo_url: str = ""
+    primary_color: str = "#0284C7"
+    accent_color: str = "#059669"
+    heading_font: str = "Lora Variable"
+    footer_text: str = "An independent study aid for all government exams."
+    explore_label: str = "Explore more features"
+    explore_link: str = "/courses"
+    products: list[ProductLink] = []
+    blocks: list[Block] = []
     hero_title: str = "Your Journey to LBSNAA Starts Today"
     hero_subtitle: str = "Your personal AI mentor for UPSC — daily current affairs, 15+ years of PYQ patterns, AI-evaluated mains answers and a mentor that never sleeps."
     hero_image_url: str = ""
@@ -439,3 +484,56 @@ class NewsQuizOut(BaseModel):
     date: str
     test: "TestSeriesOut"
     stories: list[str]
+
+
+# --- Duplicable desks (e.g. Sarkari exam notifications) ---
+
+class Board(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    name: str
+    slug: str
+    tagline: str = ""
+    color: str = "#B91C1C"
+    categories: list[str] = []
+    show_in_nav: bool = True
+    created_at: datetime = Field(default_factory=_now)
+
+
+class BoardPost(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    board_id: str
+    category: str
+    title: str
+    org: str = ""
+    post_date: str = ""
+    last_date: str = ""
+    link: str = ""
+    body: str = ""
+    media: list[MediaItem] = []
+    is_new: bool = True
+    is_live: bool = False
+    created_at: datetime = Field(default_factory=_now)
+
+
+class BoardPage(BaseModel):
+    board: Board
+    posts: list[BoardPost]
+
+
+# --- Courses & subscriptions ---
+
+class Course(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    title: str
+    subtitle: str = ""
+    exam: str = "UPSC"
+    kind: str = "course"  # course | subscription
+    period: str = ""  # e.g. "/month" for subscriptions
+    price: float = 0
+    mrp: float = 0
+    thumbnail_url: str = ""
+    video_url: str = ""
+    features: list[str] = []
+    badge: str = ""
+    published: bool = True
+    created_at: datetime = Field(default_factory=_now)

@@ -29,6 +29,7 @@ export interface CurrentAffair {
   priority: CAPriority;
   section: string;
   is_live: boolean;
+  updates: LiveUpdate[];
   gs_tags: string[];
   key_points: string[];
   source: string;
@@ -230,7 +231,26 @@ export interface Banner { title: string; subtitle: string; image_url: string; li
 export interface Stat { value: string; label: string }
 export interface Testimonial { name: string; air: string; quote: string }
 
+export interface LiveUpdate { time: string; text: string; media_url: string }
+export interface BlockItem { title: string; body: string; image_url: string; link: string }
+export interface Block {
+  id: string; type: string; title: string; subtitle: string; body: string; media_url: string;
+  button_label: string; button_link: string; bg_color: string; text_color: string; items: BlockItem[]; visible: boolean;
+}
+export interface ProductLink { name: string; url: string }
+
 export interface SiteSettings {
+  brand_name: string;
+  brand_tag: string;
+  logo_url: string;
+  primary_color: string;
+  accent_color: string;
+  heading_font: string;
+  footer_text: string;
+  explore_label: string;
+  explore_link: string;
+  products: ProductLink[];
+  blocks: Block[];
   hero_title: string;
   hero_subtitle: string;
   hero_image_url: string;
@@ -308,3 +328,13 @@ export interface Leaderboard { test_id: string; participants: number; rows: Lead
 export interface SectionCount { section: string; count: number }
 export interface RevisionStart { test_id: string; question_count: number; subjects: string[] }
 export interface NewsQuizOut { date: string; test: TestSeriesOut; stories: string[] }
+export interface Board { id: string; name: string; slug: string; tagline: string; color: string; categories: string[]; show_in_nav: boolean; created_at: string }
+export interface BoardPost {
+  id: string; board_id: string; category: string; title: string; org: string; post_date: string; last_date: string;
+  link: string; body: string; media: MediaItem[]; is_new: boolean; is_live: boolean; created_at: string;
+}
+export interface BoardPage { board: Board; posts: BoardPost[] }
+export interface Course {
+  id: string; title: string; subtitle: string; exam: string; kind: string; period: string; price: number; mrp: number;
+  thumbnail_url: string; video_url: string; features: string[]; badge: string; published: boolean; created_at: string;
+}

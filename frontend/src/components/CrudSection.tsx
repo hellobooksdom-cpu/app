@@ -16,6 +16,7 @@ export interface Field {
   label: string;
   type: FieldType;
   choices?: string[];
+  labels?: Record<string, string>;
   required?: boolean;
 }
 
@@ -62,7 +63,7 @@ function FieldInput({ field, value, onChange }: { field: Field; value: unknown; 
       return (
         <select data-testid={tid} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)}
           className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm">
-          {field.choices?.map((c) => <option key={c} value={c}>{c}</option>)}
+          {field.choices?.map((c) => <option key={c} value={c}>{field.labels?.[c] ?? c}</option>)}
         </select>
       );
     case "lines":

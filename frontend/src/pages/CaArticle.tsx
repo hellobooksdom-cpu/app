@@ -7,6 +7,7 @@ import { useLang, withLang } from "@/lib/lang";
 import type { AttemptResult, CurrentAffair, CurrentAffairDetail } from "@/lib/types";
 import { PageLoader } from "@/components/AppShell";
 import Mcq from "@/components/Mcq";
+import { useMe } from "@/hooks/useMe";
 import { MediaView } from "@/components/Media";
 import { LiveDot, SECTION_COLOR, sectionLabel } from "@/pages/CurrentAffairs";
 
@@ -14,6 +15,7 @@ export default function CaArticle() {
   const { caId } = useParams<{ caId: string }>();
   const lang = useLang();
   const qc = useQueryClient();
+  const { data: me } = useMe();
   const detail = useQuery({
     queryKey: ["current-affairs", "detail", caId, lang],
     queryFn: () => apiGet<CurrentAffairDetail>(withLang(`/current-affairs/${caId}`, lang)),
@@ -29,7 +31,8 @@ export default function CaArticle() {
     mutationFn: () => apiPost(`/current-affairs/${caId}/read`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["dashboard"] }),
   });
-  useEffect(() => { if (caId) markRead.mutate(); }, [caId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Only signed-in readers get progress tracked; anonymous readers just read.
+  useEffect(() => { if (caId && me) markRead.mutate(); }, [caId, me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (detail.isLoading) return <PageLoader label="Opening the story" />;
   if (detail.isError || !detail.data) return <p className="rounded-xl border bg-white p-8 text-center text-sm text-slate-500" data-testid="ca-article-error">Story not found. <Link to="/current-affairs" className="text-sky-700">Back to the news desk</Link></p>;
@@ -48,6 +51,21 @@ export default function CaArticle() {
           <span>Source: {a.source}</span>
           {a.gs_tags.map((g) => <span key={g} className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">{g}</span>)}
         </div>
+        {a.updates.length > 0 && (
+          <section className="mt-6 rounded-2xl border-2 border-rose-200 bg-white p-5" data-testid="ca-live-timeline">
+            <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-rose-600"><LiveDot label={lang === "hi" ? "लाइव" : "Live"} /> {lang === "hi" ? "ताज़ा अपडेट" : "Live updates"}</p>
+            <ol className="relative mt-4 space-y-5 border-l-2 border-rose-200 pl-6">
+              {a.updates.map((u, i) => (
+                <li key={i} className="relative" data-testid={`ca-live-update-${i}`}>
+                  <span className={`absolute -left-[31px] top-1 size-3.5 rounded-full border-2 border-white ${i === 0 ? "animate-pulse bg-rose-600" : "bg-rose-300"}`} />
+                  <time className="font-mono text-xs font-bold text-rose-600">{new Date(u.time.endsWith("Z") || u.time.includes("+") ? u.time : `${u.time}Z`).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} · {new Date(u.time.endsWith("Z") || u.time.includes("+") ? u.time : `${u.time}Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</time>
+                  <p className="mt-1 text-[15px] leading-relaxed text-slate-800">{u.text}</p>
+                  {u.media_url && <img src={u.media_url} alt="" className="mt-2 max-h-72 rounded-xl object-cover" />}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
         {a.media.length > 0 && (
           <div className="mt-6 space-y-4" data-testid="ca-article-media">{a.media.map((m, i) => <MediaView key={i} item={m} testid={`ca-media-item-${i}`} />)}</div>
         )}

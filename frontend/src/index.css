@@ -4,6 +4,9 @@
 @import "@fontsource-variable/lora";
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/playfair-display";
+@import "@fontsource-variable/outfit";
+@import "@fontsource-variable/sora";
 
 @custom-variant dark (&:is(.dark *));
 

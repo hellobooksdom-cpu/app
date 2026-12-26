@@ -15,6 +15,8 @@ import Admin from "@/pages/Admin";
 import StudyMaterial from "@/pages/StudyMaterial";
 import Analytics from "@/pages/Analytics";
 import CaArticle from "@/pages/CaArticle";
+import { Desk, DeskPost } from "@/pages/Desk";
+import { Courses } from "@/pages/Courses";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
@@ -34,6 +36,9 @@ export default function App() {
       />
       <Route path="/current-affairs" element={<AppShell><CurrentAffairs /></AppShell>} />
       <Route path="/current-affairs/:caId" element={<AppShell><CaArticle /></AppShell>} />
+      <Route path="/desk/:slug" element={<AppShell><Desk /></AppShell>} />
+      <Route path="/desk/:slug/:postId" element={<AppShell><DeskPost /></AppShell>} />
+      <Route path="/courses" element={<AppShell><Courses /></AppShell>} />
       <Route path="/pyq-practice" element={<AppShell><PyqPractice /></AppShell>} />
       <Route path="/test-series" element={<AppShell><TestSeries /></AppShell>} />
       <Route path="/test-series/:testId" element={<AppShell><TestTake /></AppShell>} />

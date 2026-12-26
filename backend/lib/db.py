@@ -53,6 +53,9 @@ INDEXES: dict[str, list[IndexModel]] = {
     "materials": [IndexModel([("created_at", DESCENDING)], name="created_desc")],
     "translations": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
     "daily_quizzes": [IndexModel([("date", ASCENDING)], name="date", unique=True)],
+    "boards": [IndexModel([("slug", ASCENDING)], name="slug", unique=True)],
+    "board_posts": [IndexModel([("board_id", ASCENDING), ("created_at", DESCENDING)], name="board_recent")],
+    "courses": [IndexModel([("created_at", ASCENDING)], name="created")],
     "site_settings": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
 }
 

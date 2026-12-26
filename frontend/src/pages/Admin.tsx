@@ -11,6 +11,8 @@ import { PageLoader } from "@/components/AppShell";
 import CrudSection from "@/components/CrudSection";
 import type { Field } from "@/components/CrudSection";
 import { MediaView, UploadButton, kindFromType } from "@/components/Media";
+import { BOARD_FIELDS, COURSE_FIELDS, BlocksEditor, BrandThemeEditor, DuplicateBoardButton, LiveUpdatesButton, postFields } from "@/components/AdminExtras";
+import type { Board } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -169,6 +171,8 @@ function SiteEditor() {
   const set = <K extends keyof SiteSettings>(k: K, v: SiteSettings[K]) => setS({ ...s, [k]: v });
   return (
     <div className="space-y-6" data-testid="admin-site-editor">
+      <BrandThemeEditor s={s} set={set} />
+      <BlocksEditor blocks={s.blocks} onChange={(b) => set("blocks", b)} />
       <div className={card + " space-y-4"}>
         <h3 className="font-heading text-xl">Hero section</h3>
         <Input data-testid="site-hero-title" value={s.hero_title} onChange={(e) => set("hero_title", e.target.value)} />
@@ -328,6 +332,14 @@ function MediaLibrary() {
   );
 }
 
+function DeskPostsTab() {
+  const { data: boards } = useQuery({ queryKey: ["boards"], queryFn: () => apiGet<Board[]>("/boards") });
+  if (!boards) return <PageLoader />;
+  const fields = postFields(boards.map((b) => b.id)).map((f) => (f.key === "board_id" ? { ...f, labels: Object.fromEntries(boards.map((b) => [b.id, b.name])) } : f));
+  const names = Object.fromEntries(boards.map((b) => [b.id, b.name]));
+  return <CrudSection collection="board_posts" title="Desk Posts (notifications)" fields={fields} display={(r) => ({ primary: String(r.title), secondary: `${names[String(r.board_id)] ?? "?"} · ${r.category} · ${r.last_date ? `last date ${r.last_date}` : ""}` })} />;
+}
+
 export default function Admin() {
   const { data: me, isLoading } = useMe();
   if (isLoading) return <PageLoader label="Checking admin access" />;
@@ -344,19 +356,22 @@ export default function Admin() {
       </div>
       <Tabs defaultValue="overview">
         <TabsList className="flex h-auto flex-wrap justify-start gap-1" data-testid="admin-tabs">
-          {[["overview", "Overview"], ["site", "Landing & Banners"], ["pdf", "PDF → Test"], ["ca", "Current Affairs"], ["questions", "Questions"], ["tests", "Tests"], ["mains", "Mains"], ["materials", "Study Material"], ["media", "Media Library"]].map(([v, l]) => (
+          {[["overview", "Overview"], ["site", "Brand, Theme & Page Builder"], ["pdf", "PDF → Test"], ["ca", "Current Affairs"], ["questions", "Questions"], ["tests", "Tests"], ["mains", "Mains"], ["materials", "Study Material"], ["desks", "Desks"], ["desk_posts", "Desk Posts"], ["courses", "Courses"], ["media", "Media Library"]].map(([v, l]) => (
             <TabsTrigger key={v} value={v} data-testid={`admin-tab-${v}`}>{l}</TabsTrigger>
           ))}
         </TabsList>
         <TabsContent value="overview" className="mt-6"><Overview /></TabsContent>
         <TabsContent value="site" className="mt-6"><SiteEditor /></TabsContent>
         <TabsContent value="pdf" className="mt-6"><PdfImporter /></TabsContent>
-        <TabsContent value="ca" className="mt-6"><CrudSection collection="current_affairs" title="Current Affairs" fields={CA_FIELDS} rowActions={(r) => <CoverButton id={r.id} hasImage={(r.media as { kind: string }[]).some((m) => m.kind === "image")} />} display={(r) => ({ primary: String(r.title), secondary: `${r.date} · ${r.section ?? ""} · ${r.priority} · ${(r.media as unknown[]).length} media` })} /></TabsContent>
+        <TabsContent value="ca" className="mt-6"><CrudSection collection="current_affairs" title="Current Affairs" fields={CA_FIELDS} rowActions={(r) => <><LiveUpdatesButton id={r.id} /><CoverButton id={r.id} hasImage={(r.media as { kind: string }[]).some((m) => m.kind === "image")} /></>} display={(r) => ({ primary: String(r.title), secondary: `${r.date} · ${r.section ?? ""} · ${r.priority} · ${(r.media as unknown[]).length} media` })} /></TabsContent>
         <TabsContent value="questions" className="mt-6"><CrudSection collection="questions" title="Questions" fields={Q_FIELDS} display={(r) => ({ primary: String(r.question_text), secondary: `${r.id} · ${r.kind} · ${r.subject} · ${r.year ?? ""} · ans ${r.answer_key}` })} /></TabsContent>
         <TabsContent value="tests" className="mt-6"><CrudSection collection="tests" title="Tests" fields={TEST_FIELDS} display={(r) => ({ primary: String(r.title), secondary: `${(r.question_ids as string[]).length} Qs · ${r.duration_mins} min · ${r.kind}` })} /></TabsContent>
         <TabsContent value="mains" className="mt-6"><CrudSection collection="mains_questions" title="Mains Questions" fields={MAINS_FIELDS} display={(r) => ({ primary: String(r.question_text), secondary: `${r.date} · ${r.paper} · ${r.marks} marks` })} /></TabsContent>
         <TabsContent value="materials" className="mt-6"><CrudSection collection="materials" title="Study Material" fields={MAT_FIELDS} display={(r) => ({ primary: String(r.title), secondary: `${r.kind} · ${r.subject}` })}
           preview={(r) => (r.url ? <MediaView item={{ kind: String(r.kind) === "article" ? "pdf" : String(r.kind), url: String(r.url), caption: "" }} /> : <span className="text-xs text-slate-400">Preview appears after you add a file or link</span>)} /></TabsContent>
+        <TabsContent value="desks" className="mt-6"><CrudSection collection="boards" title="Desks (duplicable sections)" fields={BOARD_FIELDS} rowActions={(r) => <DuplicateBoardButton id={r.id} />} display={(r) => ({ primary: String(r.name), secondary: `/desk/${r.slug} · ${(r.categories as string[]).length} boxes · ${r.show_in_nav ? "in menu" : "hidden"}` })} /></TabsContent>
+        <TabsContent value="desk_posts" className="mt-6"><DeskPostsTab /></TabsContent>
+        <TabsContent value="courses" className="mt-6"><CrudSection collection="courses" title="Courses & Subscriptions" fields={COURSE_FIELDS} display={(r) => ({ primary: String(r.title), secondary: `${r.kind} · ₹${r.price}${r.period ?? ""} · ${r.published ? "published" : "draft"}` })} /></TabsContent>
         <TabsContent value="media" className="mt-6"><MediaLibrary /></TabsContent>
       </Tabs>
     </div>

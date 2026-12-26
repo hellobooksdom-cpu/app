@@ -2,6 +2,10 @@ import { useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { Flame, LogOut, Menu, Zap } from "lucide-react";
 import { useMe } from "@/hooks/useMe";
+import { useSite } from "@/hooks/useSite";
+import { useQuery } from "@tanstack/react-query";
+import { apiGet } from "@/lib/api";
+import type { Board } from "@/lib/types";
 import { endSession } from "@/lib/session";
 import { setLang, t, useLang } from "@/lib/lang";
 import { Button } from "@/components/ui/button";
@@ -26,26 +30,63 @@ const NAV = [
 ];
 
 export function Logo({ light = false }: { light?: boolean }) {
+  const { data: site } = useSite();
+  const name = site?.brand_name ?? "KalamRobot";
+  // Two-tone wordmark: second half in the primary colour (e.g. Kalam|Robot).
+  const cut = name.search(/(?<=[a-z])(?=[A-Z])/);
   return (
     <Link to="/" className="flex items-center gap-2" data-testid="brand-logo">
-      <span
-        className={`font-heading text-2xl tracking-tight ${light ? "text-white" : "text-slate-900"}`}
-      >
-        Kalam<span className="text-sky-600">Robot</span>
+      {site?.logo_url && <img src={site.logo_url} alt={name} className="h-8 w-auto" />}
+      <span className={`font-heading text-2xl tracking-tight ${light ? "text-white" : "text-slate-900"}`} data-testid="brand-name">
+        {cut > 0 ? <>{name.slice(0, cut)}<span className="text-sky-600">{name.slice(cut)}</span></> : name}
       </span>
-      <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-700">
-        UPSC CSE · AI
-      </span>
+      {site?.brand_tag && (
+        <span className="hidden rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-700 sm:inline">
+          {site.brand_tag}
+        </span>
+      )}
     </Link>
+  );
+}
+
+export function SiteFooter() {
+  const { data: site } = useSite();
+  return (
+    <footer className="border-t border-slate-200/80 bg-white py-10" data-testid="site-footer">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 sm:px-8">
+        {site?.explore_label && (
+          <Link to={site.explore_link || "/"} data-testid="footer-explore-button"
+            className="inline-block rounded-full bg-orange-600 px-7 py-3 text-lg font-bold text-white shadow-[0_6px_0_rgba(0,0,0,0.08)] ring-4 ring-white transition-transform hover:-translate-y-0.5">
+            {site.explore_label}
+          </Link>
+        )}
+        {site && site.products.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-dashed border-slate-300 pt-4" data-testid="footer-products">
+            <span className="text-lg font-semibold text-slate-500">Our Products :</span>
+            {site.products.map((p, i) => (
+              <a key={i} href={p.url} target={p.url.startsWith("http") ? "_blank" : undefined} rel="noreferrer" data-testid={`footer-product-${i}`}
+                className="text-lg text-emerald-600 transition-colors hover:text-emerald-800 hover:underline">{p.name}</a>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-col items-center gap-2 text-center">
+          <Logo />
+          <p className="max-w-xl text-xs text-slate-400">{site?.footer_text}</p>
+        </div>
+      </div>
+    </footer>
   );
 }
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const { data: me } = useMe();
   const lang = useLang();
-  const items = me?.role === "admin" ? [...NAV, { to: "/admin", label: "Admin", testid: "nav-link-admin" }] : NAV;
+  const { data: boards } = useQuery({ queryKey: ["boards"], queryFn: () => apiGet<Board[]>("/boards"), staleTime: 60_000 });
+  const desks = (boards ?? []).filter((b) => b.show_in_nav).map((b) => ({ to: `/desk/${b.slug}`, label: b.name, testid: `nav-link-desk-${b.slug}` }));
+  const base = [...NAV.slice(0, 2), ...desks, ...NAV.slice(2), { to: "/courses", label: "Courses", testid: "nav-link-courses" }];
+  const items = me?.role === "admin" ? [...base, { to: "/admin", label: "Admin", testid: "nav-link-admin" }] : base;
   return (
-    <nav className="flex flex-col gap-1 xl:flex-row xl:items-center xl:gap-0.5">
+    <nav className="flex flex-col gap-1 xl:max-w-[62vw] xl:flex-row xl:items-center xl:gap-0.5 xl:overflow-x-auto">
       {items.map((item) => (
         <NavLink
           key={item.to}
@@ -53,7 +94,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
           data-testid={item.testid}
           onClick={onNavigate}
           className={({ isActive }) =>
-            `rounded-lg px-2.5 py-2 text-sm transition-colors xl:py-1.5 ${
+            `whitespace-nowrap rounded-lg px-2.5 py-2 text-sm transition-colors xl:py-1.5 ${
               isActive
                 ? "bg-sky-50 font-semibold text-sky-700"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -167,9 +208,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-8">{children}</main>
-      <footer className="border-t border-slate-200/70 py-6 text-center text-xs text-slate-400">
-        KalamRobot — Discipline × Pattern Intelligence. Built for aspirants, not agencies.
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

@@ -27,6 +27,10 @@ from models.content import (
     SiteSettings,
     TestSeries,
     TrendPoint,
+    Board,
+    BoardPost,
+    Course,
+    LiveUpdate,
 )
 from storage import APP_NAME, MIME_TYPES, put_object
 
@@ -39,6 +43,9 @@ COLLECTIONS: dict[str, type[BaseModel]] = {
     "tests": TestSeries,
     "mains_questions": MainsQuestion,
     "materials": Material,
+    "boards": Board,
+    "board_posts": BoardPost,
+    "courses": Course,
 }
 SORT = {"current_affairs": "date", "mains_questions": "date"}
 MAX_UPLOAD = 50 * 1024 * 1024
@@ -286,3 +293,49 @@ async def regenerate_news_quiz():
     from routers.news_quiz import build_quiz
     quiz = await build_quiz(today_iso(), replace=True)
     return {"test_id": quiz["test_id"], "stories": quiz["stories"]}
+
+
+
+# --- Live story timeline ---
+
+class UpdateIn(BaseModel):
+    text: str
+    media_url: str = ""
+
+
+@router.post("/current-affairs/{ca_id}/updates")
+async def post_update(ca_id: str, body: UpdateIn):
+    if not body.text.strip():
+        raise HTTPException(422, "update text is required")
+    upd = LiveUpdate(text=body.text.strip(), media_url=body.media_url).model_dump()
+    res = await db.current_affairs.update_one({"id": ca_id}, {"$push": {"updates": {"$each": [upd], "$position": 0}}, "$set": {"is_live": True}})
+    if res.matched_count == 0:
+        raise HTTPException(404, "story not found")
+    return upd
+
+
+@router.delete("/current-affairs/{ca_id}/updates/{index}")
+async def delete_update(ca_id: str, index: int):
+    ca = await db.current_affairs.find_one({"id": ca_id}, {"updates": 1})
+    if not ca or index >= len(ca.get("updates", [])):
+        raise HTTPException(404, "update not found")
+    ups = ca["updates"]
+    ups.pop(index)
+    await db.current_affairs.update_one({"id": ca_id}, {"$set": {"updates": ups}})
+    return {"ok": True}
+
+
+# --- Duplicate a desk (structure + optionally posts) ---
+
+@router.post("/boards/{board_id}/duplicate")
+async def duplicate_board(board_id: str, with_posts: bool = False):
+    src = await db.boards.find_one({"id": board_id}, {"_id": 0})
+    if not src:
+        raise HTTPException(404, "board not found")
+    n = await db.boards.count_documents({"slug": {"$regex": f"^{src['slug']}"}})
+    copy = Board(**{**src, "id": str(uuid.uuid4()), "name": f"{src['name']} (copy)", "slug": f"{src['slug']}-{n + 1}", "created_at": datetime.now(timezone.utc)})
+    await db.boards.insert_one(copy.model_dump())
+    if with_posts:
+        async for p in db.board_posts.find({"board_id": board_id}, {"_id": 0}):
+            await db.board_posts.insert_one(BoardPost(**{**p, "id": str(uuid.uuid4()), "board_id": copy.id}).model_dump())
+    return copy

@@ -21,6 +21,15 @@ DEFAULT_SITE = SiteSettings(
         {"value": "7-point", "label": "AI mains rubric"},
         {"value": "24×7", "label": "AI mentor on call"},
     ],
+    products=[{"name": "Our Book Store", "url": "#"}, {"name": "Test Series", "url": "/test-series"}, {"name": "Study Material", "url": "/study-material"}],
+    blocks=[
+        {"type": "features", "title": "One platform for every government exam", "subtitle": "UPSC · State PSC · SSC · Banking · Railways", "bg_color": "#F0F9FF", "text_color": "#0F172A",
+         "items": [{"title": "Exam Notifications", "body": "Latest jobs, admit cards and results in one desk.", "link": "/desk/exam-notifications"},
+                   {"title": "Kalam News Desk", "body": "Live current affairs through the exam lens.", "link": "/current-affairs"},
+                   {"title": "AI Mains Evaluation", "body": "A 7-point rubric x-ray in 60 seconds.", "link": "/mains-evaluator"}]},
+        {"type": "courses", "title": "Courses & subscriptions", "subtitle": "Pick the plan that fits your exam", "bg_color": "#FFFFFF", "text_color": "#0F172A"},
+        {"type": "cta", "title": "Start today. Stay consistent. Clear the exam.", "body": "Daily targets, live news, PYQs and an AI mentor — free to start.", "button_label": "Get Started Free", "button_link": "/login", "bg_color": "#0B1F3A", "text_color": "#FFFFFF"},
+    ],
     testimonials=[
         {"name": "Priya M.", "air": "Sample testimonial", "quote": "The evaluator told me my conclusions were flat. Three mocks later, my GS-2 band went from 4 to 7."},
         {"name": "Rahul S.", "air": "Sample testimonial", "quote": "The examiner's lens on PYQs — why the trap option exists — changed how I read questions."},
@@ -32,7 +41,7 @@ DEFAULT_SITE = SiteSettings(
 @router.get("/site", response_model=SiteSettings)
 async def get_site():
     doc = await db.site_settings.find_one({"key": "main"}, {"_id": 0, "key": 0})
-    return SiteSettings(**doc) if doc else DEFAULT_SITE
+    return SiteSettings(**{**DEFAULT_SITE.model_dump(), **doc}) if doc else DEFAULT_SITE
 
 
 @router.get("/materials", response_model=list[Material])
@@ -123,3 +132,34 @@ async def my_analytics(user: dict = Depends(require_user)):
         mains_trend=[TrendPoint(label=m["submitted_at"].date().isoformat()[5:], value=m["evaluation"]["band"], max=10) for m in mains][-12:],
         rubric_avg=[TrendPoint(label=k, value=round(sum(v) / len(v), 1), max=10) for k, v in rubric.items()],
     )
+
+
+
+from models.content import Board, BoardPage, BoardPost, Course  # noqa: E402
+
+
+@router.get("/boards", response_model=list[Board])
+async def list_boards():
+    return [Board(**b) for b in await db.boards.find({}, {"_id": 0}).sort("created_at", 1).to_list(50)]
+
+
+@router.get("/boards/{slug}", response_model=BoardPage)
+async def board_page(slug: str):
+    b = await db.boards.find_one({"slug": slug}, {"_id": 0})
+    if not b:
+        raise HTTPException(404, "desk not found")
+    posts = await db.board_posts.find({"board_id": b["id"]}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return BoardPage(board=Board(**b), posts=[BoardPost(**p) for p in posts])
+
+
+@router.get("/board-posts/{post_id}", response_model=BoardPost)
+async def board_post(post_id: str):
+    p = await db.board_posts.find_one({"id": post_id}, {"_id": 0})
+    if not p:
+        raise HTTPException(404, "post not found")
+    return BoardPost(**p)
+
+
+@router.get("/courses", response_model=list[Course])
+async def list_courses():
+    return [Course(**c) for c in await db.courses.find({"published": True}, {"_id": 0}).sort("created_at", 1).to_list(100)]

@@ -7,7 +7,8 @@ import {
 } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import type { SiteSettings } from "@/lib/types";
-import { Logo } from "@/components/AppShell";
+import { Logo, SiteFooter } from "@/components/AppShell";
+import { BlockView } from "@/pages/Courses";
 
 const HERO_FALLBACK = "https://static.prod-images.emergentagent.com/jobs/d1128a5a-f4ac-4494-87e8-e80fb4828f04/images/030f90262fcf101a80293d8b071277b83a95da2918683465ce91ecfd287b64b9.jpeg";
 const DEFAULTS: SiteSettings = {
@@ -15,6 +16,8 @@ const DEFAULTS: SiteSettings = {
   hero_subtitle: "Your personal AI mentor for UPSC — daily current affairs, 15+ years of PYQ patterns, AI-evaluated mains answers and a mentor that never sleeps.",
   hero_image_url: HERO_FALLBACK, hero_badge: "6 Lakh+ MCQs practised last month", cta_label: "Get Started Free",
   announcement: "", banners: [], stats: [], testimonials: [],
+  brand_name: "KalamRobot", brand_tag: "", logo_url: "", primary_color: "#0284C7", accent_color: "#059669", heading_font: "Lora Variable",
+  footer_text: "", explore_label: "", explore_link: "/", products: [], blocks: [],
 };
 
 const FEATURES = [
@@ -134,6 +137,7 @@ export default function Landing() {
       </section>
 
       <BannerCarousel banners={site.banners} />
+      {site.blocks.map((b) => <BlockView key={b.id} b={b} />)}
 
       {site.stats.length > 0 && (
         <section className="mx-auto mt-16 grid max-w-7xl grid-cols-2 gap-6 px-4 text-center sm:px-8 lg:grid-cols-4" data-testid="landing-stats">
@@ -191,12 +195,7 @@ export default function Landing() {
         </motion.div>
       </section>
 
-      <footer className="border-t border-slate-200/80 bg-white py-10">
-        <div className="mx-auto flex max-w-7xl flex-col items-center gap-4 px-4 text-center sm:px-8">
-          <Logo />
-          <p className="max-w-xl text-xs leading-relaxed text-slate-400">KalamRobot is an independent study aid and is not affiliated with UPSC or LBSNAA.</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
