@@ -1,6 +1,7 @@
+import { useMe } from "@/hooks/useMe";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Clock, Layers, Play, Star, Trophy } from "lucide-react";
+import { Clock, Layers, Lock, Play, Star, Trophy } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import type { TestAttemptOut, TestSeriesOut } from "@/lib/types";
 import { PageLoader } from "@/components/AppShell";
@@ -13,10 +14,12 @@ const KIND_LABEL: Record<string, string> = {
 
 export default function TestSeries() {
   const tests = useQuery({ queryKey: ["tests"], queryFn: () => apiGet<TestSeriesOut[]>("/tests") });
+  const { data: meUser } = useMe();
   const attempts = useQuery({
     queryKey: ["tests", "my-attempts"],
     queryFn: () => apiGet<TestAttemptOut[]>("/tests/my-attempts"),
     retry: false,
+    enabled: !!meUser,
   });
 
   return (
@@ -57,6 +60,12 @@ export default function TestSeries() {
               <span className="flex items-center gap-1"><Clock className="size-3.5" /> {t.duration_mins} mins</span>
               <span className="flex items-center gap-1"><Star className="size-3.5" /> {t.marks_per_q}/q · −{t.negative}</span>
             </div>
+            {t.locked ? (
+              <Link to="/courses" data-testid={`test-locked-${t.id}`}
+                className="mt-5 flex items-center justify-center gap-2 rounded-full bg-amber-400 py-2.5 text-sm font-bold text-slate-900 transition-colors hover:bg-amber-500">
+                <Lock className="size-4" /> Unlock with course
+              </Link>
+            ) : (
             <Link
               to={`/test-series/${t.id}`}
               data-testid={`test-start-${t.id}`}
@@ -64,6 +73,7 @@ export default function TestSeries() {
             >
               <Play className="size-4" /> Start Timed Test
             </Link>
+            )}
           </article>
         ))}
       </div>
@@ -73,7 +83,7 @@ export default function TestSeries() {
         <h2 className="flex items-center gap-2 font-heading text-2xl text-slate-900">
           <Trophy className="size-5 text-amber-500" /> Your Past Attempts
         </h2>
-        {attempts.isError && (
+        {(attempts.isError || meUser === null) && (
           <p className="mt-4 text-sm text-slate-500">Sign in to see your attempt history.</p>
         )}
         {attempts.data && (

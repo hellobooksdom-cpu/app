@@ -26,7 +26,7 @@ const QUICK_ACTIONS = [
   { to: "/pyq-practice", label: "Practice PYQs", hint: "Keep the streak alive", icon: BookOpenCheck, testid: "quick-action-pyq" },
   { to: "/current-affairs", label: "Today's CA", hint: "Priority-filtered news", icon: Newspaper, testid: "quick-action-ca" },
   { to: "/mains-evaluator", label: "Write Mains", hint: "AI rubric in 60 seconds", icon: PenLine, testid: "quick-action-mains" },
-  { to: "/ai-mentor", label: "Ask Kalam Sir", hint: "Plans, concepts, motivation", icon: MessageCircle, testid: "quick-action-mentor" },
+  { to: "/ai-mentor", label: "Ask your AI mentor", hint: "Plans, concepts, motivation", icon: MessageCircle, testid: "quick-action-mentor" },
 ];
 
 function greeting(name: string) {

@@ -1,5 +1,6 @@
 """Admin control panel API — every route requires the admin role (ADMIN_EMAILS)."""
 
+import asyncio
 import io
 import uuid
 from datetime import date, datetime, timedelta, timezone
@@ -12,6 +13,7 @@ from lib.ai import extract_questions_from_file, extract_questions_from_text
 from lib.auth import require_admin
 from lib.dates import today_iso
 from lib.db import db
+from lib.notify import notify_followers
 from models.content import (
     AdminOverview,
     Bucket,
@@ -82,6 +84,8 @@ async def list_content(name: str, q: str | None = None, limit: int = 500):
 async def create_content(name: str, body: dict):
     doc = _validate(_model(name), {k: v for k, v in body.items() if k not in ("_id", "id", "created_at")})
     await db[name].insert_one(doc.copy())
+    if name == "board_posts":  # email students following this exam (background; never blocks the save)
+        asyncio.create_task(notify_followers(doc))
     return doc
 
 
@@ -127,6 +131,8 @@ async def upload_media(file: UploadFile = File(...), admin: dict = Depends(requi
     if ext not in MIME_TYPES:
         raise HTTPException(415, f"Unsupported file type .{ext or '?'}")
     content_type = MIME_TYPES[ext]
+    if ext in ("jpg", "jpeg", "png", "webp"):
+        data = await run_in_threadpool(_optimize_image, data, ext)
     path = f"{APP_NAME}/uploads/{admin['id']}/{uuid.uuid4()}.{ext}"
     try:
         result = await run_in_threadpool(put_object, path, data, content_type)
@@ -140,6 +146,22 @@ async def upload_media(file: UploadFile = File(...), admin: dict = Depends(requi
     }
     await db.media.insert_one(record.copy())
     return MediaFile(**record)
+
+
+def _optimize_image(data: bytes, ext: str) -> bytes:
+    """Downscale to ≤1920px and recompress; returns the original bytes if Pillow can't read it or it grows."""
+    try:
+        from PIL import Image
+        img = Image.open(io.BytesIO(data))
+        img.thumbnail((1920, 1920))
+        out = io.BytesIO()
+        fmt = {"jpg": "JPEG", "jpeg": "JPEG", "png": "PNG", "webp": "WEBP"}[ext]
+        if fmt == "JPEG" and img.mode not in ("RGB", "L"):
+            img = img.convert("RGB")
+        img.save(out, format=fmt, optimize=True, **({"quality": 82} if fmt != "PNG" else {}))
+        return out.getvalue() if out.tell() < len(data) else data
+    except Exception:
+        return data
 
 
 @router.get("/media", response_model=list[MediaFile])

@@ -4,6 +4,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from lib.access import require_ai_quota
 from lib.ai import evaluate_mains_answer
 from lib.auth import add_xp, require_user, touch_activity, utcnow
 from lib.db import db
@@ -108,6 +109,7 @@ async def submit_answer(question_id: str, input: MainsSubmit, user: dict = Depen
     if len(answer_text.split()) < 30:
         raise HTTPException(status_code=422, detail="write at least 30 words before submitting for evaluation")
     word_count = len(answer_text.split())
+    await require_ai_quota(user, "mains")
 
     try:
         raw = await evaluate_mains_answer(question["question_text"], question["marks"], question["word_limit"], answer_text, input.lang)

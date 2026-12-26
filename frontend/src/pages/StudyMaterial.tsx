@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { FileText, Headphones, Image as ImageIcon, PlayCircle, BookOpen } from "lucide-react";
+import { Link } from "react-router-dom";
+import { FileText, Headphones, Image as ImageIcon, Lock, PlayCircle, BookOpen } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import type { Material } from "@/lib/types";
 import { PageLoader } from "@/components/AppShell";
@@ -51,6 +52,7 @@ export default function StudyMaterial() {
                 : m.kind === "image" && m.url ? <img src={m.url} alt={m.title} className="h-full w-full object-cover" loading="lazy" />
                 : (() => { const K = KINDS.find((k) => k.v === m.kind)?.icon ?? PlayCircle; return <K className="size-12 text-sky-400 transition-transform group-hover:scale-110" />; })()}
               <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold text-sky-800">{m.kind}</span>
+              {m.locked && <span className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-slate-900" data-testid={`material-locked-${m.id}`}><Lock className="size-3" /> Premium</span>}
             </div>
             <div className="p-5">
               <p className="text-xs text-slate-400">{m.subject}</p>
@@ -65,6 +67,7 @@ export default function StudyMaterial() {
           <DialogHeader><DialogTitle className="font-heading">{open?.title}</DialogTitle></DialogHeader>
           {open && (
             <div className="space-y-4">
+              {open.locked && <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900" data-testid="material-locked-notice">This lesson is part of a paid course. <Link to="/courses" className="font-bold underline">Unlock it</Link> to watch or read.</div>}
               {open.url && open.kind !== "article" && <MediaView item={{ kind: open.kind, url: open.url, caption: "" }} />}
               {open.description && <p className="text-sm text-slate-600">{open.description}</p>}
               {open.body && <div className="space-y-3 text-[15px] leading-relaxed text-slate-700">{open.body.split("\n\n").map((p, i) => <p key={i}>{p}</p>)}</div>}

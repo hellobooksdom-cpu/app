@@ -1,3 +1,4 @@
+import { useMe } from "@/hooks/useMe";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -43,10 +44,12 @@ export default function MainsEvaluator() {
     }
   }, [questions.data, selectedId]);
 
+  const { data: meUser } = useMe();
   const myAnswers = useQuery({
     queryKey: ["mains", "my-answers"],
     queryFn: () => apiGet<MainsAnswerOut[]>("/mains/my-answers"),
     retry: false,
+    enabled: !!meUser,
   });
 
   const selected = questions.data?.find((q) => q.id === selectedId) ?? null;
@@ -62,6 +65,7 @@ export default function MainsEvaluator() {
     },
     onError: (err) => {
       if (err instanceof ApiError && err.status === 401) toast.error("Sign in to get your answer evaluated");
+      else if (err instanceof ApiError && err.status === 402) toast.error(String((err.body as { detail?: string }).detail ?? "Daily free limit reached"), { action: { label: "See plans", onClick: () => { window.location.href = "/courses"; } } });
       else if (err instanceof ApiError && err.status === 422) toast.error(String((err.body as { detail?: string }).detail ?? "Write at least 30 words"));
       else toast.error("The evaluator is unavailable right now — try again shortly");
     },

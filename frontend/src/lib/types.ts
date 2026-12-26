@@ -86,6 +86,8 @@ export interface TestSeriesOut {
   marks_per_q: number;
   negative: number;
   question_count: number;
+  course_id: string;
+  locked: boolean;
 }
 
 export interface TestDetail {
@@ -224,6 +226,8 @@ export interface Material {
   url: string;
   thumbnail_url: string;
   body: string;
+  course_id: string;
+  locked: boolean;
   created_at: string;
 }
 
@@ -232,11 +236,12 @@ export interface Stat { value: string; label: string }
 export interface Testimonial { name: string; air: string; quote: string }
 
 export interface LiveUpdate { time: string; text: string; media_url: string }
-export interface BlockItem { title: string; body: string; image_url: string; link: string }
+export interface BlockItem { title: string; body: string; image_url: string; link: string; tag: string }
 export interface Block {
   id: string; type: string; title: string; subtitle: string; body: string; media_url: string;
-  button_label: string; button_link: string; bg_color: string; text_color: string; items: BlockItem[]; visible: boolean;
+  button_label: string; button_link: string; bg_color: string; text_color: string; items: BlockItem[]; limit: number; visible: boolean; animation: string;
 }
+export interface NavItem { label: string; to: string; group: string; highlight: boolean; badge: string }
 export interface ProductLink { name: string; url: string }
 
 export interface SiteSettings {
@@ -254,6 +259,18 @@ export interface SiteSettings {
   hero_title: string;
   hero_subtitle: string;
   hero_image_url: string;
+  hero_video_url: string;
+  hero_style: string;
+  exam_chips: BlockItem[];
+  contact_phone: string;
+  contact_whatsapp: string;
+  contact_email: string;
+  app_links: ProductLink[];
+  nav_items: NavItem[];
+  mentor_name: string;
+  header_cta_label: string;
+  header_cta_link: string;
+  header_ticker: string;
   hero_badge: string;
   cta_label: string;
   announcement: string;
@@ -329,12 +346,57 @@ export interface SectionCount { section: string; count: number }
 export interface RevisionStart { test_id: string; question_count: number; subjects: string[] }
 export interface NewsQuizOut { date: string; test: TestSeriesOut; stories: string[] }
 export interface Board { id: string; name: string; slug: string; tagline: string; color: string; categories: string[]; show_in_nav: boolean; created_at: string }
+export interface KV { label: string; value: string }
+export interface VacancyRow { post: string; total: string; eligibility: string }
 export interface BoardPost {
   id: string; board_id: string; category: string; title: string; org: string; post_date: string; last_date: string;
   link: string; body: string; media: MediaItem[]; is_new: boolean; is_live: boolean; created_at: string;
+  total_posts: string; important_dates: KV[]; fees: KV[]; age_limit: KV[]; vacancies: VacancyRow[];
+  slug: string; categories: string[]; department: string; short_description: string; description_html: string;
+  image_url: string; image_alt: string; logo_url: string; state: string; publish_at: string | null; featured: boolean; important: boolean;
+  status_override: string; release_date: string; application_start: string; fee_last_date: string; correction_window: string;
+  admit_card_date: string; exam_date: string; result_date: string; answer_key_date: string; post_names: string[]; qualification: string;
+  min_age: string; max_age: string; age_relaxation: string; selection_process: string; exam_pattern: string; syllabus: string;
+  how_to_apply: string; instructions: string; links: NotifLink[]; documents: NotifDoc[]; meta_title: string; meta_description: string;
+  seo_keywords: string; canonical_url: string; source_id: string; source_key: string; source_data: Record<string, string>;
+  sync_enabled: boolean; protected_fields: string[]; edited_fields: string[]; status: string; updated_at: string;
+}
+export interface NotifLink { id: string; type: string; title: string; url: string; color: string; active: boolean; visible: boolean; new_tab: boolean; order: number }
+export interface NotifDoc { kind: string; title: string; url: string }
+export interface NotifCategory { id: string; name: string; slug: string; description: string; icon_url: string; order: number; enabled: boolean; created_at: string }
+export interface NotifSource {
+  id: string; name: string; kind: string; url: string; board_id: string; default_category: string; enabled: boolean; auto_publish: boolean;
+  last_run: string | null; last_status: string; last_error: string; created_at: string;
+}
+export interface NotifSettings {
+  section_heading: string; section_description: string; home_count: number; page_size: number; show_search: boolean; show_featured: boolean;
+  card_show_description: boolean; hidden_categories: string[]; require_approval: boolean; sync_interval_mins: number;
+  default_meta_title: string; default_meta_description: string;
+}
+export interface NotifPage { items: BoardPost[]; total: number; page: number; pages: number }
+export interface NotifDetail { post: BoardPost; board: Board | null; related: BoardPost[] }
+export interface SyncLog { id: string; source_id: string; source_name: string; at: string; ok: boolean; attempts: number; created: number; updated: number; skipped: number; message: string }
+export interface NotifOverview {
+  total: number; published: number; drafts: number; pending: number; archived: number; scheduled: number; categories: number;
+  upcoming_exams: BoardPost[]; recently_updated: BoardPost[]; last_sync: SyncLog | null; failed_syncs: number; sources: number;
 }
 export interface BoardPage { board: Board; posts: BoardPost[] }
 export interface Course {
   id: string; title: string; subtitle: string; exam: string; kind: string; period: string; price: number; mrp: number;
-  thumbnail_url: string; video_url: string; features: string[]; badge: string; published: boolean; created_at: string;
+  thumbnail_url: string; video_url: string; features: string[]; badge: string; published: boolean; includes_premium: boolean; created_at: string;
 }
+
+// models/billing.py
+export interface BillingConfig { enabled: boolean; key_id: string }
+export interface CheckoutOut {
+  mode: "order" | "subscription"; key_id: string; order_id: string; subscription_id: string; amount: number; currency: string;
+  name: string; description: string; prefill_name: string; prefill_email: string;
+}
+export interface EntitlementOut { course_id: string; course_title: string; kind: string; active: boolean; cancelled: boolean; expires_at: string | null }
+export interface AiUsage { mains_used: number; mains_limit: number; mentor_used: number; mentor_limit: number }
+export interface MyAccess { premium: boolean; course_ids: string[]; entitlements: EntitlementOut[]; usage: AiUsage }
+export interface CourseLessonTest { id: string; title: string; duration_mins: number; question_count: number; locked: boolean }
+export interface CourseContents { course_id: string; unlocked: boolean; materials: Material[]; tests: CourseLessonTest[] }
+export interface AlertPrefs { exams: string[]; email_alerts: boolean; phone: string; phone_verified: boolean; available_exams: string[]; sms_enabled: boolean }
+export interface AlertItem { post: BoardPost; board_slug: string; unread: boolean }
+export interface AlertFeed { unread: number; items: AlertItem[] }

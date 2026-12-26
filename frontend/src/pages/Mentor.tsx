@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Bot, Loader2, Send } from "lucide-react";
 import { ApiError, apiGet } from "@/lib/api";
+import { useSite } from "@/hooks/useSite";
+import { useMe } from "@/hooks/useMe";
 import type { MentorMessage } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -59,13 +61,17 @@ export default function Mentor() {
   const [pending, setPending] = useState<{ user: string; reply: string } | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  const { data: site } = useSite();
+  const mentor = site?.mentor_name || "Kalam Sir";
+  const { data: me } = useMe();
   const history = useQuery({
     queryKey: ["mentor", "history"],
     queryFn: () => apiGet<MentorMessage[]>("/mentor/history"),
     retry: false,
+    enabled: !!me,
   });
 
-  const signedOut = history.error instanceof ApiError && history.error.status === 401;
+  const signedOut = me === null || (history.error instanceof ApiError && history.error.status === 401);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -85,7 +91,13 @@ export default function Mentor() {
         body: JSON.stringify({ message, lang }),
       });
       if (res.status === 401) {
-        toast.error("Sign in to chat with Kalam Sir");
+        toast.error(`Sign in to chat with ${mentor}`);
+        setPending(null);
+        return;
+      }
+      if (res.status === 402) {
+        const body = (await res.json().catch(() => null)) as { detail?: string } | null;
+        toast.error(body?.detail ?? "Daily free limit reached — upgrade for unlimited chat", { action: { label: "See plans", onClick: () => { window.location.href = "/courses"; } } });
         setPending(null);
         return;
       }
@@ -103,7 +115,7 @@ export default function Mentor() {
           if (!e.startsWith("data: ")) continue;
           const msg = JSON.parse(e.slice(6)) as { delta?: string; done?: boolean; error?: string };
           if (msg.delta) setPending((p) => (p ? { ...p, reply: p.reply + msg.delta } : p));
-          if (msg.error) toast.error("Kalam Sir is unavailable right now — try again shortly");
+          if (msg.error) toast.error(`${mentor} is unavailable right now — try again shortly`);
         }
       }
       await queryClient.invalidateQueries({ queryKey: ["mentor", "history"] });
@@ -126,7 +138,7 @@ export default function Mentor() {
         </span>
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-700">AI Mentor</p>
-          <h1 className="font-heading text-3xl tracking-tight text-slate-900">Kalam Sir</h1>
+          <h1 className="font-heading text-3xl tracking-tight text-slate-900">{mentor}</h1>
           <p className="text-sm text-slate-500">Plans, concepts, answer-writing and the days it all feels too much.</p>
         </div>
       </div>
@@ -156,7 +168,7 @@ export default function Mentor() {
               <Bubble role="assistant" content={pending.reply} />
             ) : (
               <div className="flex items-center gap-2 text-sm text-slate-400" data-testid="mentor-typing">
-                <Loader2 className="size-4 animate-spin" /> Kalam Sir is thinking…
+                <Loader2 className="size-4 animate-spin" /> {mentor} is thinking…
               </div>
             )}
           </>
@@ -181,7 +193,7 @@ export default function Mentor() {
       <div className="mt-4 flex items-end gap-3">
         <Textarea
           data-testid="mentor-message-input"
-          placeholder="Ask Kalam Sir… (Enter to send, Shift+Enter for a new line)"
+          placeholder={`Ask ${mentor}… (Enter to send, Shift+Enter for a new line)`}
           className="min-h-[56px] flex-1 resize-none bg-white"
           value={input}
           onChange={(e) => setInput(e.target.value)}

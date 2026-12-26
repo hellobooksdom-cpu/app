@@ -1,3 +1,4 @@
+import { useMe } from "@/hooks/useMe";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -22,10 +23,12 @@ export default function AiExaminer() {
   const [topic, setTopic] = useState("");
   const [style, setStyle] = useState("statement");
 
+  const { data: meUser } = useMe();
   const myQuestions = useQuery({
     queryKey: ["examiner", "my-questions"],
     queryFn: () => apiGet<Question[]>("/examiner/my-questions"),
     retry: false,
+    enabled: !!meUser,
   });
 
   const generate = useMutation({

@@ -5,7 +5,8 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from lib.auth import add_xp, require_user, touch_activity
+from lib.access import active_course_ids
+from lib.auth import add_xp, current_user, require_user, touch_activity
 from lib.db import db
 from lib.i18n import translate_docs
 from models.content import (
@@ -30,13 +31,23 @@ def _out(doc: dict) -> TestSeriesOut:
         subject=doc["subject"], kind=doc["kind"], duration_mins=doc["duration_mins"],
         marks_per_q=doc.get("marks_per_q", 2.0), negative=doc.get("negative", 0.66),
         question_count=len(doc.get("question_ids", [])),
+        course_id=doc.get("course_id", ""),
     )
 
 
 @router.get("", response_model=list[TestSeriesOut])
-async def list_tests():
+async def list_tests(user: dict | None = Depends(current_user)):
     docs = await db.tests.find({"owner_id": None, "kind": {"$ne": "daily_quiz"}}).sort("created_at", -1).to_list(100)
-    return [_out(d) for d in docs]
+    owned = await active_course_ids(user)
+    out = [_out(d) for d in docs]
+    for t in out:
+        t.locked = bool(t.course_id) and t.course_id not in owned
+    return out
+
+
+async def _require_unlocked(doc: dict, user: dict | None) -> None:
+    if doc.get("course_id") and doc["course_id"] not in await active_course_ids(user):
+        raise HTTPException(status_code=402, detail="This test is part of a paid course — buy the course to unlock it")
 
 
 @router.get("/my-attempts", response_model=list[TestAttemptOut])
@@ -54,10 +65,11 @@ async def my_attempts(user: dict = Depends(require_user)):
 
 
 @router.get("/{test_id}", response_model=TestDetail)
-async def get_test(test_id: str, lang: str | None = None):
+async def get_test(test_id: str, lang: str | None = None, user: dict | None = Depends(current_user)):
     doc = await db.tests.find_one({"id": test_id})
     if not doc:
         raise HTTPException(status_code=404, detail="test not found")
+    await _require_unlocked(doc, user)
     questions = await db.questions.find({"id": {"$in": doc["question_ids"]}}).to_list(200)
     by_id = {q["id"]: q for q in questions}
     ordered = [by_id[qid] for qid in doc["question_ids"] if qid in by_id]
@@ -70,6 +82,7 @@ async def submit_test(test_id: str, input: TestSubmit, user: dict = Depends(requ
     test = await db.tests.find_one({"id": test_id})
     if not test:
         raise HTTPException(status_code=404, detail="test not found")
+    await _require_unlocked(test, user)
     questions = await db.questions.find({"id": {"$in": test["question_ids"]}}).to_list(200)
     by_id = {q["id"]: q for q in questions}
 

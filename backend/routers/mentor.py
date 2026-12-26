@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from emergentintegrations.llm.chat import LlmChat, StreamDone, TextDelta, UserMessage
 
+from lib.access import require_ai_quota
 from lib.ai import MENTOR_SYSTEM
 from lib.auth import require_user
 from lib.db import db
@@ -25,6 +26,7 @@ async def history(user: dict = Depends(require_user)):
 @router.post("/chat")
 async def chat(input: MentorChatRequest, user: dict = Depends(require_user)):
     user_id = user["id"]
+    await require_ai_quota(user, "mentor")
     history_docs = await db.mentor_messages.find({"user_id": user_id}).sort("created_at", -1).to_list(20)
     history = [{"role": d["role"], "content": d["content"]} for d in reversed(history_docs)]
     await db.mentor_messages.insert_one({
@@ -32,7 +34,9 @@ async def chat(input: MentorChatRequest, user: dict = Depends(require_user)):
         "content": input.message, "created_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc),
     })
 
-    system = MENTOR_SYSTEM + ("\nThe aspirant uses Hindi Medium mode: ALWAYS reply in clear Hindi (Devanagari)." if input.lang == "hi" else "")
+    site = await db.site_settings.find_one({"key": "main"}, {"mentor_name": 1, "brand_name": 1}) or {}
+    name = (site.get("mentor_name") or "Kalam Sir")[:40]
+    system = MENTOR_SYSTEM.replace("You are Kalam Sir", f"You are {name}", 1) + ("\nThe aspirant uses Hindi Medium mode: ALWAYS reply in clear Hindi (Devanagari)." if input.lang == "hi" else "")
     llm = LlmChat(
         api_key=os.environ["EMERGENT_LLM_KEY"],
         session_id=f"mentor-{user_id}",

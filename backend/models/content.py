@@ -130,6 +130,7 @@ class TestSeries(BaseModel):
     negative: float = 0.66
     question_ids: list[str] = []
     owner_id: str | None = None  # set for a student's personal revision test (hidden from catalog)
+    course_id: str = ""  # set → only buyers of that course can open it
     created_at: datetime = Field(default_factory=_now)
 
 
@@ -143,6 +144,8 @@ class TestSeriesOut(BaseModel):
     marks_per_q: float
     negative: float
     question_count: int
+    course_id: str = ""
+    locked: bool = False
 
 
 class TestDetail(BaseModel):
@@ -302,6 +305,8 @@ class Material(BaseModel):
     url: str = ""  # uploaded file (/api/files/...) or external link (YouTube etc.)
     thumbnail_url: str = ""
     body: str = ""
+    course_id: str = ""  # set → lesson of a paid course (locked for non-buyers)
+    locked: bool = False  # output only
     created_at: datetime = Field(default_factory=_now)
 
 
@@ -328,6 +333,7 @@ class BlockItem(BaseModel):
     body: str = ""
     image_url: str = ""
     link: str = ""
+    tag: str = ""  # small extra (subscriber count, emoji icon, price…)
 
 
 class Block(BaseModel):
@@ -342,12 +348,22 @@ class Block(BaseModel):
     bg_color: str = "#FFFFFF"
     text_color: str = "#0F172A"
     items: list[BlockItem] = []
+    limit: int = 6  # for "notifications" blocks
     visible: bool = True
+    animation: str = "fade-up"  # fade-up | slide-left | zoom | none
 
 
 class ProductLink(BaseModel):
     name: str
     url: str
+
+
+class NavItem(BaseModel):
+    label: str
+    to: str
+    group: str = "main"  # main | more | hidden
+    highlight: bool = False  # glowing pill (e.g. LIVE / NEW)
+    badge: str = ""  # tiny tag like "NEW" or "LIVE"
 
 
 class SiteSettings(BaseModel):
@@ -365,6 +381,18 @@ class SiteSettings(BaseModel):
     hero_title: str = "Your Journey to LBSNAA Starts Today"
     hero_subtitle: str = "Your personal AI mentor for UPSC — daily current affairs, 15+ years of PYQ patterns, AI-evaluated mains answers and a mentor that never sleeps."
     hero_image_url: str = ""
+    hero_video_url: str = ""
+    hero_style: str = "spotlight"  # spotlight (dark, video/presenter) | classic (sky arc + LBSNAA)
+    exam_chips: list[BlockItem] = []  # "Choose your exam" chips in the hero
+    contact_phone: str = ""
+    contact_whatsapp: str = ""
+    contact_email: str = ""
+    app_links: list[ProductLink] = []  # uploaded / external mp4 → animated hero background
+    nav_items: list[NavItem] = []  # empty → app's default menu
+    mentor_name: str = "Kalam Sir"  # AI mentor's display name (chat box, headings)
+    header_cta_label: str = "Explore Courses"
+    header_cta_link: str = "/courses"
+    header_ticker: str = ""  # scrolling strip above the header (blank = hidden)
     hero_badge: str = "6 Lakh+ MCQs practised last month"
     cta_label: str = "Get Started Free"
     announcement: str = ""
@@ -499,10 +527,39 @@ class Board(BaseModel):
     created_at: datetime = Field(default_factory=_now)
 
 
+class KV(BaseModel):
+    label: str
+    value: str = ""
+
+
+class VacancyRow(BaseModel):
+    post: str
+    total: str = ""
+    eligibility: str = ""
+
+
+class NotifLink(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    type: str = "Other Important Links"
+    title: str
+    url: str
+    color: str = "#0284C7"
+    active: bool = True
+    visible: bool = True
+    new_tab: bool = True
+    order: int = 0
+
+
+class NotifDoc(BaseModel):
+    kind: str = "Official Notification"  # Official Notification | Admit Card | Syllabus | Other
+    title: str = ""
+    url: str
+
+
 class BoardPost(BaseModel):
     id: str = Field(default_factory=_uuid)
     board_id: str
-    category: str
+    category: str  # primary category (box)
     title: str
     org: str = ""
     post_date: str = ""
@@ -512,6 +569,57 @@ class BoardPost(BaseModel):
     media: list[MediaItem] = []
     is_new: bool = True
     is_live: bool = False
+    total_posts: str = ""
+    important_dates: list[KV] = []
+    fees: list[KV] = []
+    age_limit: list[KV] = []
+    vacancies: list[VacancyRow] = []
+    # --- full notification system ---
+    slug: str = ""
+    categories: list[str] = []  # extra categories (multi-assign)
+    department: str = ""
+    short_description: str = ""
+    description_html: str = ""  # sanitized rich text
+    image_url: str = ""
+    image_alt: str = ""
+    logo_url: str = ""
+    state: str = "published"  # draft | pending | published | rejected | archived | trash
+    publish_at: datetime | None = None  # scheduled publication
+    featured: bool = False
+    important: bool = False
+    status_override: str = ""
+    release_date: str = ""  # dates are YYYY-MM-DD (free text allowed; only ISO dates drive status)
+    application_start: str = ""
+    fee_last_date: str = ""
+    correction_window: str = ""
+    admit_card_date: str = ""
+    exam_date: str = ""
+    result_date: str = ""
+    answer_key_date: str = ""
+    post_names: list[str] = []
+    qualification: str = ""
+    min_age: str = ""
+    max_age: str = ""
+    age_relaxation: str = ""
+    selection_process: str = ""
+    exam_pattern: str = ""
+    syllabus: str = ""
+    how_to_apply: str = ""
+    instructions: str = ""
+    links: list[NotifLink] = []
+    documents: list[NotifDoc] = []
+    meta_title: str = ""
+    meta_description: str = ""
+    seo_keywords: str = ""
+    canonical_url: str = ""
+    source_id: str = ""
+    source_key: str = ""  # dedupe key for imported items
+    source_data: dict = {}  # original imported values (never shown publicly)
+    sync_enabled: bool = True
+    protected_fields: list[str] = []  # never overwritten by sync
+    edited_fields: list[str] = []  # admin-edited → protected unless explicitly released
+    status: str = ""  # computed, output only
+    updated_at: datetime = Field(default_factory=_now)
     created_at: datetime = Field(default_factory=_now)
 
 
@@ -536,4 +644,87 @@ class Course(BaseModel):
     features: list[str] = []
     badge: str = ""
     published: bool = True
+    includes_premium: bool = False  # unlocks unlimited AI Mentor + Mains evaluation
     created_at: datetime = Field(default_factory=_now)
+
+
+class NotifCategory(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    name: str
+    slug: str = ""
+    description: str = ""
+    icon_url: str = ""
+    order: int = 0
+    enabled: bool = True
+    created_at: datetime = Field(default_factory=_now)
+
+
+class NotifSource(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    name: str
+    kind: str = "rss"  # rss | atom (authorized feeds only)
+    url: str
+    board_id: str = ""
+    default_category: str = "Important Updates"
+    enabled: bool = True
+    auto_publish: bool = False  # False → imported items wait in Pending Approvals
+    last_run: datetime | None = None
+    last_status: str = ""
+    last_error: str = ""
+    created_at: datetime = Field(default_factory=_now)
+
+
+class NotifSettings(BaseModel):
+    section_heading: str = "Latest Exam Notifications"
+    section_description: str = "Jobs, admit cards, results and answer keys — updated daily."
+    home_count: int = 8
+    page_size: int = 12
+    show_search: bool = True
+    show_featured: bool = True
+    card_show_description: bool = True
+    hidden_categories: list[str] = []
+    require_approval: bool = True
+    sync_interval_mins: int = 30
+    default_meta_title: str = ""
+    default_meta_description: str = ""
+
+
+class NotifPage(BaseModel):
+    items: list[BoardPost]
+    total: int
+    page: int
+    pages: int
+
+
+class NotifDetail(BaseModel):
+    post: BoardPost
+    board: Board | None = None
+    related: list[BoardPost] = []
+
+
+class NotifOverview(BaseModel):
+    total: int
+    published: int
+    drafts: int
+    pending: int
+    archived: int
+    scheduled: int
+    categories: int
+    upcoming_exams: list[BoardPost]
+    recently_updated: list[BoardPost]
+    last_sync: dict | None = None
+    failed_syncs: int
+    sources: int
+
+
+class SyncLog(BaseModel):
+    id: str
+    source_id: str
+    source_name: str
+    at: datetime
+    ok: bool
+    attempts: int
+    created: int = 0
+    updated: int = 0
+    skipped: int = 0
+    message: str = ""

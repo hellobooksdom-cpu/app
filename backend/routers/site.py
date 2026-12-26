@@ -5,7 +5,8 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Response
 from starlette.concurrency import run_in_threadpool
 
-from lib.auth import require_user
+from lib.access import active_course_ids
+from lib.auth import current_user, require_user
 from lib.dates import today_iso
 from lib.db import db
 from models.content import Bucket, Material, SiteSettings, StudentAnalytics, TrendPoint
@@ -45,14 +46,21 @@ async def get_site():
 
 
 @router.get("/materials", response_model=list[Material])
-async def list_materials(subject: str | None = None, kind: str | None = None):
+async def list_materials(subject: str | None = None, kind: str | None = None, user: dict | None = Depends(current_user)):
+    owned = await active_course_ids(user)
     query: dict = {}
     if subject:
         query["subject"] = subject
     if kind:
         query["kind"] = kind
     docs = await db.materials.find(query).sort("created_at", -1).to_list(500)
-    return [Material(**d) for d in docs]
+    out = []
+    for d in docs:
+        m = Material(**d)
+        if m.course_id and m.course_id not in owned:
+            m.url, m.body, m.locked = "", "", True  # paid lesson: title/thumbnail only
+        out.append(m)
+    return out
 
 
 # Admin-uploaded media is public site content: served only if a live DB record exists.
@@ -135,6 +143,7 @@ async def my_analytics(user: dict = Depends(require_user)):
 
 
 
+from lib.notif import public_query, to_public  # noqa: E402
 from models.content import Board, BoardPage, BoardPost, Course  # noqa: E402
 
 
@@ -148,16 +157,16 @@ async def board_page(slug: str):
     b = await db.boards.find_one({"slug": slug}, {"_id": 0})
     if not b:
         raise HTTPException(404, "desk not found")
-    posts = await db.board_posts.find({"board_id": b["id"]}, {"_id": 0}).sort("created_at", -1).to_list(500)
-    return BoardPage(board=Board(**b), posts=[BoardPost(**p) for p in posts])
+    posts = await db.board_posts.find(public_query({"board_id": b["id"]}), {"_id": 0}).sort("created_at", -1).to_list(500)
+    return BoardPage(board=Board(**b), posts=[to_public(p) for p in posts])
 
 
 @router.get("/board-posts/{post_id}", response_model=BoardPost)
 async def board_post(post_id: str):
-    p = await db.board_posts.find_one({"id": post_id}, {"_id": 0})
+    p = await db.board_posts.find_one(public_query({"$or": [{"id": post_id}, {"slug": post_id}]}), {"_id": 0})
     if not p:
         raise HTTPException(404, "post not found")
-    return BoardPost(**p)
+    return to_public(p)
 
 
 @router.get("/courses", response_model=list[Course])

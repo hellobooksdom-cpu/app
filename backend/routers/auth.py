@@ -77,8 +77,6 @@ async def logout(request: Request, response: Response):
     return {"ok": True}
 
 
-@router.get("/me", response_model=UserOut)
+@router.get("/me", response_model=UserOut | None)
 async def me(user: dict | None = Depends(current_user)):
-    if user is None:
-        raise HTTPException(status_code=401, detail="not signed in")
-    return _out(user)
+    return _out(user) if user else None  # 200 + null when signed out: public pages stay error-free

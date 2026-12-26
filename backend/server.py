@@ -23,7 +23,12 @@ from lib.db import client, db, ensure_indexes
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
+    from routers.notifications import ensure_defaults as _defaults
+    from lib.notif import sync_loop as _sync
+    await _defaults()
+    app.state.sync_task = asyncio.create_task(_sync())  # exam-notification source sync (every 30 min by default)
     yield
+    app.state.sync_task.cancel()
     app.state.index_task.cancel()  # stop a build still running before its client closes
     with suppress(asyncio.CancelledError):
         await app.state.index_task
@@ -73,11 +78,15 @@ from routers.news_quiz import router as news_quiz_router
 from routers.questions import router as questions_router
 from routers.site import router as site_router
 from routers.tests import router as tests_router
+from routers.billing import router as billing_router, webhook_router
+from routers.alerts import router as alerts_router
+from routers.notifications import admin as notif_admin_router, public as notif_public_router
 
 for resource_router in (
     auth_router, content_router, questions_router,
     tests_router, mains_router, mentor_router, dashboard_router,
     site_router, admin_router, news_quiz_router,
+    billing_router, webhook_router, alerts_router, notif_public_router, notif_admin_router,
 ):
     api_router.include_router(resource_router)
 
