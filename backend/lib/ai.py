@@ -85,3 +85,23 @@ async def generate_question(topic: str, style: str) -> dict:
     )
     reply = await _chat(f"examiner-{uuid.uuid4()}", EXAMINER_SYSTEM).send_message(UserMessage(text=prompt))
     return _extract_json(reply)
+
+
+PDF_SYSTEM = """You convert raw text extracted from a UPSC / competitive-exam question paper or study PDF into structured MCQs.
+Rules:
+- Extract every multiple-choice question present. Keep the stem wording faithful; keep numbered statements on separate lines.
+- Options must be exactly four, keyed A-D (map (a)/(b)/(c)/(d) or 1-4 to A-D).
+- answer_key: use the answer printed in the PDF if present; otherwise solve it yourself.
+- explanation: 1-3 sentences on why the key is right (write one if the PDF has none).
+- If the text is study notes with no MCQs, FRAME up to 15 UPSC-style MCQs from it instead.
+Respond ONLY with a JSON object (no markdown fences): {"questions": [{"question_text": "...", "options": [{"key":"A","text":"..."},...], "answer_key": "A", "explanation": "...", "subject": "Polity|History|Geography|Economy|Environment|Science & Technology|CSAT|General", "topic": "...", "difficulty": "easy|medium|hard", "year": <int or null>}]}"""
+
+
+async def extract_questions_from_text(text: str) -> list[dict]:
+    chat = LlmChat(
+        api_key=os.environ["EMERGENT_LLM_KEY"],
+        session_id=f"pdf-{uuid.uuid4()}",
+        system_message=PDF_SYSTEM,
+    ).with_model(MODEL_PROVIDER, MODEL_NAME).with_params(max_tokens=12000)
+    reply = await chat.send_message(UserMessage(text=f"PDF TEXT:\n{text}\n\nReturn only the JSON object."))
+    return _extract_json(reply).get("questions", [])

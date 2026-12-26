@@ -8,6 +8,7 @@ export interface UserOut {
   streak_count: number;
   streak_last: string | null;
   xp: number;
+  role: "student" | "admin";
   created_at: string;
 }
 
@@ -29,6 +30,7 @@ export interface CurrentAffair {
   gs_tags: string[];
   key_points: string[];
   source: string;
+  media: MediaItem[];
   created_at: string;
   read?: boolean;
 }
@@ -44,6 +46,7 @@ export interface QuestionPublic {
   options: Option[];
   difficulty: string;
   ca_id: string | null;
+  image_url: string | null;
 }
 
 export interface Question extends QuestionPublic {
@@ -198,4 +201,99 @@ export interface DashboardOut {
   targets: DailyTarget[];
   weekly: WeeklyStat[];
   subjects: SubjectStat[];
+}
+
+export interface MediaItem {
+  kind: string; // image | video | audio | pdf
+  url: string;
+  caption: string;
+}
+
+export interface Material {
+  id: string;
+  title: string;
+  description: string;
+  subject: string;
+  kind: string; // video | audio | pdf | image | article
+  url: string;
+  thumbnail_url: string;
+  body: string;
+  created_at: string;
+}
+
+export interface Banner { title: string; subtitle: string; image_url: string; link: string }
+export interface Stat { value: string; label: string }
+export interface Testimonial { name: string; air: string; quote: string }
+
+export interface SiteSettings {
+  hero_title: string;
+  hero_subtitle: string;
+  hero_image_url: string;
+  hero_badge: string;
+  cta_label: string;
+  announcement: string;
+  banners: Banner[];
+  stats: Stat[];
+  testimonials: Testimonial[];
+}
+
+export interface MediaFile {
+  id: string;
+  url: string;
+  original_filename: string;
+  content_type: string;
+  size: number;
+  created_at: string;
+}
+
+export interface PdfDraftQuestion {
+  question_text: string;
+  options: Option[];
+  answer_key: string;
+  explanation: string;
+  subject: string;
+  topic: string | null;
+  difficulty: string;
+  year: number | null;
+}
+
+export interface PdfDraft {
+  filename: string;
+  pages: number;
+  questions: PdfDraftQuestion[];
+}
+
+export interface Bucket { label: string; attempted: number; correct: number; accuracy: number }
+export interface TrendPoint { label: string; value: number; max: number | null }
+
+export interface StudentAnalytics {
+  total_attempts: number;
+  total_correct: number;
+  accuracy: number;
+  xp: number;
+  streak: number;
+  percentile: number;
+  ca_read: number;
+  tests_taken: number;
+  mains_written: number;
+  avg_band: number;
+  by_subject: Bucket[];
+  by_difficulty: Bucket[];
+  by_year: Bucket[];
+  weak_topics: Bucket[];
+  daily: TrendPoint[];
+  test_trend: TrendPoint[];
+  mains_trend: TrendPoint[];
+  rubric_avg: TrendPoint[];
+}
+
+export interface AdminOverview {
+  users: number;
+  new_users_7d: number;
+  attempts: number;
+  tests_taken: number;
+  mains_answers: number;
+  content: Record<string, number>;
+  most_missed: Bucket[];
+  signups: TrendPoint[];
 }

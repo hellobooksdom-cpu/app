@@ -11,6 +11,9 @@ import TestTake from "@/pages/TestTake";
 import MainsEvaluator from "@/pages/MainsEvaluator";
 import AiExaminer from "@/pages/AiExaminer";
 import Mentor from "@/pages/Mentor";
+import Admin from "@/pages/Admin";
+import StudyMaterial from "@/pages/StudyMaterial";
+import Analytics from "@/pages/Analytics";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
@@ -35,6 +38,9 @@ export default function App() {
       <Route path="/mains-evaluator" element={<AppShell><MainsEvaluator /></AppShell>} />
       <Route path="/ai-examiner" element={<AppShell><AiExaminer /></AppShell>} />
       <Route path="/ai-mentor" element={<AppShell><Mentor /></AppShell>} />
+      <Route path="/study-material" element={<AppShell><StudyMaterial /></AppShell>} />
+      <Route path="/analytics" element={<AppShell><RequireAuth><Analytics /></RequireAuth></AppShell>} />
+      <Route path="/admin" element={<AppShell><Admin /></AppShell>} />
       <Route path="*" element={<AppShell><div /></AppShell>} />
     </Routes>
   );

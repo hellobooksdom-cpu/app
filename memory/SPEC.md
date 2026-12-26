@@ -34,3 +34,15 @@ users, sessions, current_affairs, questions (kind pyq|ca|ai), attempts, tests, t
 
 ## Streak / XP
 Any authenticated study action (login, attempt, CA read, test submit, mains submit) advances streak once per day. XP: correct +5, wrong +1, CA read +2, test +4/correct, mains +15.
+
+## v2 — Admin panel, media, PDF→Test, analytics, dynamic landing
+- **Admin role**: derived at request time from `ADMIN_EMAILS` in backend/.env (currently `hellobooksdom@gmail.com`). That person signs up normally with that email → `role: "admin"` in /api/auth/me. No admin password is seeded. `require_admin` guards every /api/admin/* route (students → 403).
+- **/admin** page tabs: Overview (platform stats, signups 14d, most-missed questions) · Landing & Banners (hero title/subtitle/badge/CTA/announcement/hero image, banner carousel, stats, testimonials → /api/admin/site) · PDF → Test · Current Affairs · Questions · Tests · Mains · Study Material · Media Library.
+- Generic CRUD: GET/POST /api/admin/content/{name}, PUT/DELETE /api/admin/content/{name}/{id} for name ∈ current_affairs, questions, tests, mains_questions, materials (validated by the Pydantic model). Delete is a hard delete by id (explicit admin action); media is soft-deleted.
+- **Media**: POST /api/admin/media/upload (multipart, ≤50 MB; jpg/png/gif/webp/svg/pdf/mp4/webm/mov/mp3/wav/m4a/ogg) → Emergent Object Storage, path `kalamrobot/uploads/{admin_id}/{uuid}.{ext}`; served publicly at GET /api/files/{path} only if a non-deleted `media` record exists. YouTube links are accepted anywhere a URL is (embedded automatically).
+- Media placement: current_affairs.media[] (gallery in CA detail), questions.image_url (shown in PYQ/CA/test MCQs), site hero image + banners, materials (url + thumbnail_url).
+- **PDF → Test**: POST /api/admin/pdf-import (text PDF ≤20 MB, pypdf text → Claude JSON extraction, first ~24k chars) returns draft; admin edits/deletes/changes answer keys, then POST /api/admin/pdf-import/save creates questions (kind pyq) + a test. Scanned-image PDFs are rejected (422).
+- **Public**: GET /api/site (defaults if never saved; hero = generated LBSNAA watercolor), GET /api/materials?kind=&subject=.
+- **Student analytics**: GET /api/analytics/me → accuracy, attempts, XP percentile, streak, CA reads, tests, mains count/avg band, by subject/difficulty/year, weak topics, 30-day daily volume, test score trend, mains band trend, rubric averages (radar). Page /analytics (login required).
+- Pages: /study-material (filter by kind, viewer dialog), /analytics, /admin. Nav shows Admin only for admin role.
+- Landing (/) is fully driven by /api/site with SuperKalam-style motion: animated green arc, word-by-word serif title reveal, drifting clouds, parallax LBSNAA illustration, scroll reveals, auto-rotating banner carousel.

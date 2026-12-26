@@ -203,6 +203,7 @@ export default function TestTake() {
             <p className="mt-5 whitespace-pre-line text-lg font-medium leading-relaxed text-slate-900" data-testid="test-question-text">
               {q.question_text}
             </p>
+            {q.image_url && <img src={q.image_url} alt="Question figure" data-testid="test-question-image" className="mt-4 max-h-80 rounded-xl border border-slate-200 object-contain" />}
             <div className="mt-5 flex flex-col gap-3">
               {q.options.map((o) => {
                 const picked = answers[q.id] === o.key;

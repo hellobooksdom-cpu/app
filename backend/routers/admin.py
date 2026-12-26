@@ -1,0 +1,238 @@
+"""Admin control panel API — every route requires the admin role (ADMIN_EMAILS)."""
+
+import io
+import uuid
+from datetime import date, datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from pydantic import BaseModel, ValidationError
+from starlette.concurrency import run_in_threadpool
+
+from lib.ai import extract_questions_from_text
+from lib.auth import require_admin
+from lib.dates import today_iso
+from lib.db import db
+from models.content import (
+    AdminOverview,
+    Bucket,
+    CurrentAffair,
+    MainsQuestion,
+    Material,
+    MediaFile,
+    Option,
+    PdfDraft,
+    PdfDraftQuestion,
+    PdfSaveRequest,
+    Question,
+    SiteSettings,
+    TestSeries,
+    TrendPoint,
+)
+from storage import APP_NAME, MIME_TYPES, put_object
+
+router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
+
+# Collections the panel edits, each validated by its Pydantic model on every write.
+COLLECTIONS: dict[str, type[BaseModel]] = {
+    "current_affairs": CurrentAffair,
+    "questions": Question,
+    "tests": TestSeries,
+    "mains_questions": MainsQuestion,
+    "materials": Material,
+}
+SORT = {"current_affairs": "date", "mains_questions": "date"}
+MAX_UPLOAD = 50 * 1024 * 1024
+
+
+def _model(name: str) -> type[BaseModel]:
+    if name not in COLLECTIONS:
+        raise HTTPException(404, "unknown collection")
+    return COLLECTIONS[name]
+
+
+def _validate(model: type[BaseModel], body: dict) -> dict:
+    try:
+        return model(**body).model_dump()
+    except ValidationError as exc:
+        raise HTTPException(422, exc.errors(include_url=False, include_context=False)) from exc
+
+
+@router.get("/content/{name}")
+async def list_content(name: str, q: str | None = None, limit: int = 500):
+    model = _model(name)
+    query = {"$or": [{"title": {"$regex": q, "$options": "i"}}, {"question_text": {"$regex": q, "$options": "i"}}]} if q else {}
+    docs = await db[name].find(query, {"_id": 0}).sort(SORT.get(name, "created_at"), -1).to_list(limit)
+    out = []
+    for d in docs:
+        try:
+            out.append(model(**d).model_dump(mode="json"))
+        except ValidationError:
+            continue
+    return out
+
+
+@router.post("/content/{name}")
+async def create_content(name: str, body: dict):
+    doc = _validate(_model(name), {k: v for k, v in body.items() if k not in ("_id", "id", "created_at")})
+    await db[name].insert_one(doc.copy())
+    return doc
+
+
+@router.put("/content/{name}/{item_id}")
+async def update_content(name: str, item_id: str, body: dict):
+    existing = await db[name].find_one({"id": item_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(404, "item not found")
+    merged = {**existing, **{k: v for k, v in body.items() if k not in ("_id", "id", "created_at")}}
+    doc = _validate(_model(name), merged)
+    await db[name].replace_one({"id": item_id}, doc)
+    return doc
+
+
+@router.delete("/content/{name}/{item_id}")
+async def delete_content(name: str, item_id: str):
+    _model(name)
+    # Explicit admin action, narrowly filtered by id.
+    res = await db[name].delete_one({"id": item_id})
+    if res.deleted_count == 0:
+        raise HTTPException(404, "item not found")
+    if name == "tests":
+        await db.test_attempts.update_many({"test_id": item_id}, {"$set": {"test_deleted": True}})
+    return {"ok": True}
+
+
+# --- Site settings ---
+
+@router.put("/site", response_model=SiteSettings)
+async def update_site(body: SiteSettings):
+    await db.site_settings.update_one({"key": "main"}, {"$set": {**body.model_dump(), "key": "main"}}, upsert=True)
+    return body
+
+
+# --- Media upload (images, video, audio, pdf) ---
+
+@router.post("/media/upload", response_model=MediaFile)
+async def upload_media(file: UploadFile = File(...), admin: dict = Depends(require_admin)):
+    data = await file.read()
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, "File is too large (50 MB max) — paste a YouTube link for long videos")
+    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
+    if ext not in MIME_TYPES:
+        raise HTTPException(415, f"Unsupported file type .{ext or '?'}")
+    content_type = MIME_TYPES[ext]
+    path = f"{APP_NAME}/uploads/{admin['id']}/{uuid.uuid4()}.{ext}"
+    try:
+        result = await run_in_threadpool(put_object, path, data, content_type)
+    except Exception as exc:
+        raise HTTPException(502, f"storage upload failed: {exc}") from exc
+    record = {
+        "id": str(uuid.uuid4()), "owner_id": admin["id"], "storage_path": result["path"],
+        "url": f"/api/files/{result['path']}", "original_filename": file.filename or "file",
+        "content_type": content_type, "size": result.get("size", len(data)), "is_deleted": False,
+        "created_at": datetime.now(timezone.utc),
+    }
+    await db.media.insert_one(record.copy())
+    return MediaFile(**record)
+
+
+@router.get("/media", response_model=list[MediaFile])
+async def list_media():
+    docs = await db.media.find({"is_deleted": False}).sort("created_at", -1).to_list(500)
+    return [MediaFile(**d) for d in docs]
+
+
+@router.delete("/media/{media_id}")
+async def delete_media(media_id: str):
+    await db.media.update_one({"id": media_id}, {"$set": {"is_deleted": True}})  # soft delete
+    return {"ok": True}
+
+
+# --- PDF → test converter ---
+
+def _pdf_text(data: bytes) -> tuple[str, int]:
+    from pypdf import PdfReader
+    reader = PdfReader(io.BytesIO(data))
+    return "\n".join((p.extract_text() or "") for p in reader.pages), len(reader.pages)
+
+
+@router.post("/pdf-import", response_model=PdfDraft)
+async def pdf_import(file: UploadFile = File(...)):
+    data = await file.read()
+    if not (file.filename or "").lower().endswith(".pdf"):
+        raise HTTPException(415, "upload a .pdf file")
+    if len(data) > 20 * 1024 * 1024:
+        raise HTTPException(413, "PDF too large (20 MB max)")
+    try:
+        text, pages = await run_in_threadpool(_pdf_text, data)
+    except Exception as exc:
+        raise HTTPException(422, f"could not read this PDF: {exc}") from exc
+    if len(text.strip()) < 40:
+        raise HTTPException(422, "no selectable text found — scanned image PDFs are not supported yet")
+    try:
+        raw = await extract_questions_from_text(text[:24000])
+    except Exception as exc:
+        raise HTTPException(502, f"AI extraction failed: {exc}") from exc
+    questions: list[PdfDraftQuestion] = []
+    for item in raw:
+        try:
+            opts = [Option(key=o["key"].upper(), text=o["text"]) for o in item.get("options", [])][:4]
+            if len(opts) == 4 and str(item.get("answer_key", "")).upper() in {o.key for o in opts}:
+                questions.append(PdfDraftQuestion(**{**item, "options": opts, "answer_key": item["answer_key"].upper()}))
+        except (KeyError, TypeError, ValidationError, AttributeError):
+            continue
+    if not questions:
+        raise HTTPException(422, "no MCQs could be extracted from this PDF")
+    return PdfDraft(filename=file.filename or "upload.pdf", pages=pages, questions=questions)
+
+
+@router.post("/pdf-import/save", response_model=TestSeries)
+async def pdf_save(body: PdfSaveRequest, admin: dict = Depends(require_admin)):
+    if not body.questions:
+        raise HTTPException(422, "no questions to save")
+    qids = []
+    for dq in body.questions:
+        q = Question(kind="pyq", exam=body.title[:60], source=f"Imported PDF: {body.title}", created_by=admin["id"], **dq.model_dump())
+        await db.questions.insert_one(q.model_dump())
+        qids.append(q.id)
+    test = TestSeries(
+        title=body.title, description=body.description or f"{len(qids)} questions imported from PDF",
+        subject=body.subject, kind=body.kind, duration_mins=body.duration_mins,
+        marks_per_q=body.marks_per_q, negative=body.negative, question_ids=qids,
+    )
+    await db.tests.insert_one(test.model_dump())
+    return test
+
+
+# --- Admin analytics ---
+
+@router.get("/overview", response_model=AdminOverview)
+async def overview():
+    today = date.fromisoformat(today_iso())
+    week_ago = datetime.combine(today - timedelta(days=6), datetime.min.time(), tzinfo=timezone.utc)
+    users = await db.users.find({}, {"created_at": 1}).to_list(100000)
+    signups = []
+    for off in range(13, -1, -1):
+        d = (today - timedelta(days=off)).isoformat()
+        signups.append(TrendPoint(label=d[5:], value=sum(1 for u in users if u.get("created_at") and u["created_at"].date().isoformat() == d)))
+    pipeline = [
+        {"$group": {"_id": "$question_id", "n": {"$sum": 1}, "c": {"$sum": {"$cond": ["$is_correct", 1, 0]}}}},
+        {"$match": {"n": {"$gte": 1}}},
+        {"$addFields": {"acc": {"$divide": ["$c", "$n"]}}},
+        {"$sort": {"acc": 1, "n": -1}},
+        {"$limit": 8},
+    ]
+    missed = []
+    async for row in db.attempts.aggregate(pipeline):
+        q = await db.questions.find_one({"id": row["_id"]}, {"question_text": 1})
+        if q:
+            missed.append(Bucket(label=q["question_text"][:90], attempted=row["n"], correct=row["c"], accuracy=round(row["acc"] * 100)))
+    return AdminOverview(
+        users=len(users),
+        new_users_7d=await db.users.count_documents({"created_at": {"$gte": week_ago}}),
+        attempts=await db.attempts.count_documents({}),
+        tests_taken=await db.test_attempts.count_documents({}),
+        mains_answers=await db.mains_answers.count_documents({}),
+        content={name: await db[name].count_documents({}) for name in COLLECTIONS},
+        most_missed=missed,
+        signups=signups,
+    )

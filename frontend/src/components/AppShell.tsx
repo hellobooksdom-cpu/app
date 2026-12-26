@@ -20,6 +20,8 @@ const NAV = [
   { to: "/mains-evaluator", label: "Mains", testid: "nav-link-mains" },
   { to: "/ai-examiner", label: "AI Examiner", testid: "nav-link-examiner" },
   { to: "/ai-mentor", label: "AI Mentor", testid: "nav-link-mentor" },
+  { to: "/study-material", label: "Material", testid: "nav-link-material" },
+  { to: "/analytics", label: "Analytics", testid: "nav-link-analytics" },
 ];
 
 export function Logo({ light = false }: { light?: boolean }) {
@@ -38,16 +40,18 @@ export function Logo({ light = false }: { light?: boolean }) {
 }
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+  const { data: me } = useMe();
+  const items = me?.role === "admin" ? [...NAV, { to: "/admin", label: "Admin", testid: "nav-link-admin" }] : NAV;
   return (
-    <nav className="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-1">
-      {NAV.map((item) => (
+    <nav className="flex flex-col gap-1 xl:flex-row xl:items-center xl:gap-0.5">
+      {items.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
           data-testid={item.testid}
           onClick={onNavigate}
           className={({ isActive }) =>
-            `rounded-lg px-3 py-2 text-sm transition-colors lg:py-1.5 ${
+            `rounded-lg px-2.5 py-2 text-sm transition-colors xl:py-1.5 ${
               isActive
                 ? "bg-sky-50 font-semibold text-sky-700"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -121,7 +125,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex items-center gap-4">
           <Logo />
         </div>
-        <div className="hidden lg:block">
+        <div className="hidden xl:block">
           <NavLinks />
         </div>
         <div className="flex items-center gap-2">
@@ -129,7 +133,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger
               data-testid="header-mobile-menu"
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 xl:hidden"
             >
               <Menu className="size-5" />
             </SheetTrigger>

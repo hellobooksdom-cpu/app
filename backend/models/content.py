@@ -19,6 +19,12 @@ class Option(BaseModel):
     text: str
 
 
+class MediaItem(BaseModel):
+    kind: str  # image | video | audio | pdf
+    url: str
+    caption: str = ""
+
+
 # --- Current affairs ---
 
 class CurrentAffair(BaseModel):
@@ -32,6 +38,7 @@ class CurrentAffair(BaseModel):
     gs_tags: list[str] = []
     key_points: list[str] = []
     source: str = ""
+    media: list[MediaItem] = []
     created_at: datetime = Field(default_factory=_now)
 
 
@@ -61,6 +68,7 @@ class Question(BaseModel):
     trap_note: str | None = None
     difficulty: str = "medium"
     ca_id: str | None = None
+    image_url: str | None = None
     created_by: str | None = None
     created_at: datetime = Field(default_factory=_now)
 
@@ -77,6 +85,7 @@ class QuestionPublic(BaseModel):
     options: list[Option]
     difficulty: str = "medium"
     ca_id: str | None = None
+    image_url: str | None = None
 
 
 class AttemptCreate(BaseModel):
@@ -265,3 +274,133 @@ class DashboardOut(BaseModel):
 from models.auth import UserOut  # noqa: E402  (needed by DashboardOut forward ref)
 
 DashboardOut.model_rebuild()
+
+
+# --- Study material, site settings (admin-editable) ---
+
+class Material(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    title: str
+    description: str = ""
+    subject: str = "General"
+    kind: str = "video"  # video | audio | pdf | image | article
+    url: str = ""  # uploaded file (/api/files/...) or external link (YouTube etc.)
+    thumbnail_url: str = ""
+    body: str = ""
+    created_at: datetime = Field(default_factory=_now)
+
+
+class Banner(BaseModel):
+    title: str
+    subtitle: str = ""
+    image_url: str = ""
+    link: str = ""
+
+
+class Stat(BaseModel):
+    value: str
+    label: str
+
+
+class Testimonial(BaseModel):
+    name: str
+    air: str = ""
+    quote: str
+
+
+class SiteSettings(BaseModel):
+    hero_title: str = "Your Journey to LBSNAA Starts Today"
+    hero_subtitle: str = "Your personal AI mentor for UPSC — daily current affairs, 15+ years of PYQ patterns, AI-evaluated mains answers and a mentor that never sleeps."
+    hero_image_url: str = ""
+    hero_badge: str = "6 Lakh+ MCQs practised last month"
+    cta_label: str = "Get Started Free"
+    announcement: str = ""
+    banners: list[Banner] = []
+    stats: list[Stat] = []
+    testimonials: list[Testimonial] = []
+
+
+class MediaFile(BaseModel):
+    id: str
+    url: str
+    original_filename: str
+    content_type: str
+    size: int
+    created_at: datetime
+
+
+# --- PDF → test ---
+
+class PdfDraftQuestion(BaseModel):
+    question_text: str
+    options: list[Option]
+    answer_key: str
+    explanation: str = ""
+    subject: str = "General"
+    topic: str | None = None
+    difficulty: str = "medium"
+    year: int | None = None
+
+
+class PdfDraft(BaseModel):
+    filename: str
+    pages: int
+    questions: list[PdfDraftQuestion]
+
+
+class PdfSaveRequest(BaseModel):
+    title: str
+    description: str = ""
+    subject: str = "Mixed"
+    kind: str = "sectional"
+    duration_mins: int = 30
+    marks_per_q: float = 2.0
+    negative: float = 0.66
+    questions: list[PdfDraftQuestion]
+
+
+# --- Analytics ---
+
+class Bucket(BaseModel):
+    label: str
+    attempted: int
+    correct: int
+    accuracy: int
+
+
+class TrendPoint(BaseModel):
+    label: str
+    value: float
+    max: float | None = None
+
+
+class StudentAnalytics(BaseModel):
+    total_attempts: int
+    total_correct: int
+    accuracy: int
+    xp: int
+    streak: int
+    percentile: int
+    ca_read: int
+    tests_taken: int
+    mains_written: int
+    avg_band: float
+    by_subject: list[Bucket]
+    by_difficulty: list[Bucket]
+    by_year: list[Bucket]
+    weak_topics: list[Bucket]
+    daily: list[TrendPoint]
+    test_trend: list[TrendPoint]
+    mains_trend: list[TrendPoint]
+    rubric_avg: list[TrendPoint]
+
+
+class AdminOverview(BaseModel):
+    users: int
+    new_users_7d: int
+    attempts: int
+    tests_taken: int
+    mains_answers: int
+    content: dict[str, int]
+    most_missed: list[Bucket]
+    signups: list[TrendPoint]

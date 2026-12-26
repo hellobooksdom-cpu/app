@@ -12,6 +12,7 @@ from lib.auth import (
     current_user,
     destroy_session,
     hash_password,
+    role_of,
     set_session_cookie,
     touch_activity,
     verify_password,
@@ -30,6 +31,7 @@ def _out(doc: dict) -> UserOut:
         streak_count=doc.get("streak_count", 0),
         streak_last=doc.get("streak_last"),
         xp=doc.get("xp", 0),
+        role=role_of(doc),
         created_at=doc.get("created_at") or datetime.now(timezone.utc),
     )
 

@@ -1,6 +1,7 @@
 """Cookie-session auth: pbkdf2 password hashing, session tokens, current-user dependency."""
 
 import hashlib
+import os
 import secrets
 from datetime import date, datetime, timedelta, timezone
 
@@ -73,6 +74,22 @@ async def require_user(request: Request) -> dict:
     user = await current_user(request)
     if user is None:
         raise HTTPException(status_code=401, detail="sign in to continue")
+    return user
+
+
+def admin_emails() -> set[str]:
+    return {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
+
+
+def role_of(user: dict) -> str:
+    # Role derives from the configured admin list at request time — never from client input.
+    return "admin" if user.get("email", "").lower() in admin_emails() else "student"
+
+
+async def require_admin(request: Request) -> dict:
+    user = await require_user(request)
+    if role_of(user) != "admin":
+        raise HTTPException(status_code=403, detail="admin access only")
     return user
 
 

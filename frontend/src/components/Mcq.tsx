@@ -34,6 +34,10 @@ export default function Mcq({
 
   return (
     <div>
+      {question.image_url && (
+        <img src={question.image_url} alt="Question figure" data-testid={`${testIdPrefix}-question-image`}
+          className="mt-4 max-h-80 rounded-xl border border-slate-200 bg-slate-50 object-contain" loading="lazy" />
+      )}
       <div className="mt-4 flex flex-col gap-3">
         {question.options.map((o) => {
           const isCorrect = result && result.answer_key === o.key;

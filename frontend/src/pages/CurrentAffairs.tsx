@@ -5,6 +5,7 @@ import { BookOpen, CalendarDays, ChevronDown, Newspaper } from "lucide-react";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import type { AttemptResult, CurrentAffair, CurrentAffairDetail, CAPriority } from "@/lib/types";
 import Mcq from "@/components/Mcq";
+import { MediaView } from "@/components/Media";
 import { PageLoader } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
 
@@ -143,6 +144,11 @@ export default function CurrentAffairs() {
                 {detail.data && (
                   <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
                     <div className="space-y-4 lg:col-span-7">
+                      {detail.data.affair.media.length > 0 && (
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid={`ca-media-${ca.id}`}>
+                          {detail.data.affair.media.map((m, i) => <MediaView key={i} item={m} testid={`ca-media-item-${i}`} />)}
+                        </div>
+                      )}
                       {detail.data.affair.body.split("\n\n").map((para, i) => (
                         <p key={i} className="text-[15px] leading-relaxed text-slate-700">{para}</p>
                       ))}
@@ -171,7 +177,7 @@ export default function CurrentAffairs() {
                             <Mcq
                               question={q}
                               testIdPrefix={`ca-mcq-${q.id}`}
-                              checkFn={async (selected) => apiPost<import("@/lib/types").AttemptResult>(`/questions/${q.id}/attempt`, { selected })}
+                              checkFn={async (selected) => apiPost<AttemptResult>(`/questions/${q.id}/attempt`, { selected })}
                             />
                           </div>
                         ))
