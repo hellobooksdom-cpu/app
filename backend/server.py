@@ -63,6 +63,20 @@ async def get_status_checks():
     status_checks = await db.status_checks.find().to_list(1000)
     return [StatusCheck(**status_check) for status_check in status_checks]
 
+from routers.auth import router as auth_router
+from routers.content import router as content_router
+from routers.dashboard import router as dashboard_router
+from routers.mains import router as mains_router
+from routers.mentor import router as mentor_router
+from routers.questions import router as questions_router
+from routers.tests import router as tests_router
+
+for resource_router in (
+    auth_router, content_router, questions_router,
+    tests_router, mains_router, mentor_router, dashboard_router,
+):
+    api_router.include_router(resource_router)
+
 # Include the router in the main app
 app.include_router(api_router)
 

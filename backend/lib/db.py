@@ -19,6 +19,36 @@ logger = logging.getLogger(__name__)
 # One entry per collection: every field a route filters, sorts, or dedupes on. Applied by ensure_indexes() at startup.
 INDEXES: dict[str, list[IndexModel]] = {
     "status_checks": [IndexModel([("timestamp", DESCENDING)], name="timestamp_desc")],
+    "users": [
+        IndexModel([("email", ASCENDING)], name="email", unique=True),
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+    ],
+    "sessions": [IndexModel([("token", ASCENDING)], name="token", unique=True)],
+    "current_affairs": [IndexModel([("date", DESCENDING)], name="date_desc")],
+    "questions": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("kind", ASCENDING), ("year", DESCENDING)], name="kind_year"),
+        IndexModel([("ca_id", ASCENDING)], name="ca_id"),
+        IndexModel([("created_by", ASCENDING), ("created_at", DESCENDING)], name="creator_recent"),
+    ],
+    "attempts": [
+        IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_recent"),
+        IndexModel([("question_id", ASCENDING)], name="question"),
+    ],
+    "tests": [IndexModel([("kind", ASCENDING)], name="kind")],
+    "test_attempts": [
+        IndexModel([("user_id", ASCENDING), ("submitted_at", DESCENDING)], name="user_recent"),
+        IndexModel([("test_id", ASCENDING)], name="test"),
+    ],
+    "mains_questions": [IndexModel([("date", DESCENDING)], name="date_desc")],
+    "mains_answers": [
+        IndexModel([("user_id", ASCENDING), ("submitted_at", DESCENDING)], name="user_recent"),
+        IndexModel([("question_id", ASCENDING)], name="question"),
+    ],
+    "ca_reads": [
+        IndexModel([("user_id", ASCENDING), ("ca_id", ASCENDING)], name="user_ca", unique=True),
+    ],
+    "mentor_messages": [IndexModel([("user_id", ASCENDING), ("created_at", ASCENDING)], name="user_timeline")],
 }
 
 

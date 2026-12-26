@@ -1,0 +1,267 @@
+"""Content + practice models — mirror in frontend/src/lib/types.ts."""
+
+import uuid
+from datetime import datetime, timezone
+
+from pydantic import BaseModel, Field
+
+
+def _uuid() -> str:
+    return str(uuid.uuid4())
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Option(BaseModel):
+    key: str
+    text: str
+
+
+# --- Current affairs ---
+
+class CurrentAffair(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    date: str  # YYYY-MM-DD
+    title: str
+    summary: str
+    body: str
+    category: str  # "GS-2", "Prelims Pointer", ...
+    priority: str  # must_read | important | useful | low
+    gs_tags: list[str] = []
+    key_points: list[str] = []
+    source: str = ""
+    created_at: datetime = Field(default_factory=_now)
+
+
+class CurrentAffairOut(CurrentAffair):
+    read: bool = False
+
+
+class CurrentAffairDetail(BaseModel):
+    affair: CurrentAffairOut
+    questions: list["QuestionPublic"]
+
+
+# --- Questions (PYQ / CA-linked / AI-generated) ---
+
+class Question(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    kind: str  # pyq | ca | ai
+    year: int | None = None
+    exam: str | None = None
+    subject: str
+    topic: str | None = None
+    question_text: str
+    options: list[Option]
+    answer_key: str
+    explanation: str
+    source: str | None = None
+    trap_note: str | None = None
+    difficulty: str = "medium"
+    ca_id: str | None = None
+    created_by: str | None = None
+    created_at: datetime = Field(default_factory=_now)
+
+
+class QuestionPublic(BaseModel):
+    """Question as served while practising — no answer_key, no explanation."""
+    id: str
+    kind: str
+    year: int | None = None
+    exam: str | None = None
+    subject: str
+    topic: str | None = None
+    question_text: str
+    options: list[Option]
+    difficulty: str = "medium"
+    ca_id: str | None = None
+
+
+class AttemptCreate(BaseModel):
+    selected: str
+
+
+class AttemptResult(BaseModel):
+    correct: bool
+    answer_key: str
+    explanation: str
+    source: str | None = None
+    trap_note: str | None = None
+    community: dict[str, int]  # option key -> % of aspirants
+    xp_gained: int
+    streak_count: int
+
+
+class ExaminerRequest(BaseModel):
+    topic: str
+    style: str = "statement"  # statement | assertion | elimination
+
+
+# --- Test series ---
+
+class TestSeries(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    title: str
+    description: str
+    subject: str
+    kind: str  # sectional | full | pyq
+    duration_mins: int
+    marks_per_q: float = 2.0
+    negative: float = 0.66
+    question_ids: list[str] = []
+    created_at: datetime = Field(default_factory=_now)
+
+
+class TestSeriesOut(BaseModel):
+    id: str
+    title: str
+    description: str
+    subject: str
+    kind: str
+    duration_mins: int
+    marks_per_q: float
+    negative: float
+    question_count: int
+
+
+class TestDetail(BaseModel):
+    test: TestSeriesOut
+    questions: list[QuestionPublic]
+
+
+class TestSubmit(BaseModel):
+    answers: dict[str, str]  # question_id -> selected key (unanswered omitted)
+
+
+class ReviewItem(BaseModel):
+    question: Question
+    selected: str | None
+    correct: bool
+
+
+class TestResult(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    test_id: str
+    test_title: str
+    score: float
+    max_score: float
+    correct: int
+    wrong: int
+    unattempted: int
+    accuracy: float
+    review: list[ReviewItem]
+    submitted_at: datetime = Field(default_factory=_now)
+
+
+class TestAttemptOut(BaseModel):
+    id: str
+    test_id: str
+    test_title: str
+    score: float
+    max_score: float
+    correct: int
+    wrong: int
+    unattempted: int
+    submitted_at: datetime
+
+
+# --- Mains ---
+
+class MainsQuestion(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    date: str  # YYYY-MM-DD
+    paper: str  # GS-1 | GS-2 | GS-3 | GS-4 | Essay
+    subject: str
+    topic: str
+    question_text: str
+    directive: str  # Examine | Discuss | ...
+    marks: int = 10
+    word_limit: int = 250
+    created_at: datetime = Field(default_factory=_now)
+
+
+class MainsSubmit(BaseModel):
+    answer_text: str
+
+
+class RubricItem(BaseModel):
+    criterion: str
+    score: int
+    max: int
+    comment: str
+
+
+class UpgradeItem(BaseModel):
+    impact: str  # high | medium
+    title: str
+    detail: str
+    example: str = ""
+
+
+class MainsEvaluation(BaseModel):
+    band: float
+    band_label: str
+    rubric: list[RubricItem]
+    key_findings: list[str]
+    upgrade_plan: list[UpgradeItem]
+    summary: str
+
+
+class MainsAnswerOut(BaseModel):
+    id: str = Field(default_factory=_uuid)
+    question: MainsQuestion
+    answer_text: str
+    word_count: int
+    submitted_at: datetime = Field(default_factory=_now)
+    evaluation: MainsEvaluation
+
+
+# --- Mentor ---
+
+class MentorChatRequest(BaseModel):
+    message: str
+
+
+class MentorMessage(BaseModel):
+    id: str
+    role: str  # user | assistant
+    content: str
+    created_at: datetime
+
+
+# --- Dashboard ---
+
+class DailyTarget(BaseModel):
+    key: str  # ca | mcq | mains
+    label: str
+    done: int
+    target: int
+
+
+class SubjectStat(BaseModel):
+    subject: str
+    attempted: int
+    correct: int
+    accuracy: int  # percent
+
+
+class WeeklyStat(BaseModel):
+    date: str
+    attempts: int
+    correct: int
+
+
+class DashboardOut(BaseModel):
+    user: "UserOut"
+    exam_date: str
+    days_to_exam: int
+    targets: list[DailyTarget]
+    weekly: list[WeeklyStat]
+    subjects: list[SubjectStat]
+
+
+from models.auth import UserOut  # noqa: E402  (needed by DashboardOut forward ref)
+
+DashboardOut.model_rebuild()

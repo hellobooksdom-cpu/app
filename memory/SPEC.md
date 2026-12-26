@@ -1,0 +1,36 @@
+# KalamRobot — UPSC AI Prep (SPEC)
+
+Combines superkalam.com (UI: light sky palette, Lora serif headings, daily targets/streaks, AI mentor, mains evaluation) with examrobot.com functions (PYQ practice with explanations + trap notes + community stats, priority current affairs, reinforcement test series with palette, AI examiner/question generator).
+
+## Stack
+FastAPI (`/api` via api_router, routers in backend/routers) + MongoDB; React 19 + Vite + Tailwind v4 + shadcn. AI = Emergent Universal Key, model anthropic/claude-sonnet-5-5 (backend/lib/ai.py).
+
+## Auth
+Email + password, pbkdf2 hash, httpOnly cookie `kr_session` (30 days). Routes: POST /api/auth/signup|login|logout, GET /api/auth/me. Single role (aspirant). Demo user seeded (see test_credentials.md).
+Public (no login): landing, current-affairs list/detail, PYQ question fetch, tests catalog/paper, mains question list. Login needed: attempts, CA mark-read, test submit, mains evaluate, examiner generate, mentor, dashboard.
+
+## Routes (frontend)
+/ landing · /login · /dashboard (auth-gated) · /current-affairs · /pyq-practice · /test-series · /test-series/:testId · /mains-evaluator · /ai-examiner · /ai-mentor
+
+## API
+- GET /api/current-affairs?priority= · GET /api/current-affairs/{id} (article + linked MCQs) · POST /api/current-affairs/{id}/read
+- GET /api/questions?kind=&subject=&year= · GET /api/questions/next?subject=&year=&difficulty= (unseen first) · POST /api/questions/{id}/attempt {selected} → verdict, explanation, trap_note, community %, xp
+- POST /api/examiner/generate {topic, style: statement|assertion|elimination} (AI) · GET /api/examiner/my-questions
+- GET /api/tests · GET /api/tests/{id} · POST /api/tests/{id}/submit {answers:{qid:key}} (+2 / −0.66) · GET /api/tests/my-attempts
+- GET /api/mains/questions · GET /api/mains/today · POST /api/mains/questions/{id}/submit {answer_text ≥30 words} (AI 7-point rubric) · GET /api/mains/my-answers
+- GET /api/mentor/history · POST /api/mentor/chat {message} (SSE stream: data:{delta}|{done}|{error})
+- GET /api/dashboard → user, days_to_exam (Prelims 2026-05-24), targets (ca/mcq/mains), weekly (7 days), subjects accuracy
+
+## Data (collections)
+users, sessions, current_affairs, questions (kind pyq|ca|ai), attempts, tests, test_attempts, mains_questions, mains_answers, ca_reads, mentor_messages.
+
+## Seed (backend/seed.py, idempotent, insert-if-empty)
+- 46 questions: 40 PYQs (ids q-pol-001..010, q-his-001..006, q-geo-001..006, q-eco-001..006, q-env-001..006, q-sci-001..006) + 6 CA-linked (q-ca-001..006).
+  e.g. q-pol-001 Finance Commission → answer A; q-geo-001 (2025) → answer D.
+- 6 current affairs ca-001..ca-006 dated today..today-5 (ca-001 BRICS, must_read, today).
+- 3 tests: t-pol-001 (10 Qs, 12 min), t-env-001 (6 Qs, 8 min), t-gs-001 (20 Qs, 25 min).
+- 3 mains questions mq-001 (today, GS-2 Finance Commission), mq-002, mq-003.
+- Demo user with ~25 attempts over last 5 days, 1 CA read, 1 evaluated mains answer; streak 6 (last=yesterday) xp 168.
+
+## Streak / XP
+Any authenticated study action (login, attempt, CA read, test submit, mains submit) advances streak once per day. XP: correct +5, wrong +1, CA read +2, test +4/correct, mains +15.
