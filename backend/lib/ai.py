@@ -4,7 +4,11 @@ import json
 import os
 import uuid
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+try:
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+except ImportError:
+    LlmChat = None
+    UserMessage = None
 
 MODEL_PROVIDER, MODEL_NAME = "anthropic", "claude-sonnet-5-5"
 
