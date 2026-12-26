@@ -20,6 +20,7 @@ import {
 import { apiGet } from "@/lib/api";
 import type { DashboardOut } from "@/lib/types";
 import { PageLoader } from "@/components/AppShell";
+import RevisionButton from "@/components/RevisionButton";
 
 const QUICK_ACTIONS = [
   { to: "/pyq-practice", label: "Practice PYQs", hint: "Keep the streak alive", icon: BookOpenCheck, testid: "quick-action-pyq" },
@@ -165,7 +166,10 @@ export default function Dashboard() {
         </section>
 
         <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] lg:col-span-5" data-testid="subject-mastery-card">
-          <h2 className="font-heading text-2xl text-slate-900">Subject Mastery</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-heading text-2xl text-slate-900">Subject Mastery</h2>
+            <RevisionButton className="px-3 py-1.5 text-xs" />
+          </div>
           <p className="mt-1 text-sm text-slate-500">Accuracy from your practice attempts</p>
           <div className="mt-6 space-y-4">
             {data.subjects.length === 0 && (

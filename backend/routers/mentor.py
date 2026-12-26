@@ -32,11 +32,12 @@ async def chat(input: MentorChatRequest, user: dict = Depends(require_user)):
         "content": input.message, "created_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc),
     })
 
+    system = MENTOR_SYSTEM + ("\nThe aspirant uses Hindi Medium mode: ALWAYS reply in clear Hindi (Devanagari)." if input.lang == "hi" else "")
     llm = LlmChat(
         api_key=os.environ["EMERGENT_LLM_KEY"],
         session_id=f"mentor-{user_id}",
-        system_message=MENTOR_SYSTEM,
-        initial_messages=[{"role": "system", "content": MENTOR_SYSTEM}, *history],
+        system_message=system,
+        initial_messages=[{"role": "system", "content": system}, *history],
     ).with_model("anthropic", "claude-sonnet-5-5")
 
     async def events():

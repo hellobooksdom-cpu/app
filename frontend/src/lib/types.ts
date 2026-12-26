@@ -27,6 +27,7 @@ export interface CurrentAffair {
   body: string;
   category: string;
   priority: CAPriority;
+  section: string;
   gs_tags: string[];
   key_points: string[];
   source: string;
@@ -106,6 +107,9 @@ export interface TestResult {
   wrong: number;
   unattempted: number;
   accuracy: number;
+  rank: number;
+  participants: number;
+  percentile: number;
   review: ReviewItem[];
   submitted_at: string;
 }
@@ -297,3 +301,8 @@ export interface AdminOverview {
   most_missed: Bucket[];
   signups: TrendPoint[];
 }
+
+export interface LeaderRow { rank: number; name: string; score: number; max_score: number; is_me: boolean }
+export interface Leaderboard { test_id: string; participants: number; rows: LeaderRow[]; my_rank: number | null; my_percentile: number | null }
+export interface SectionCount { section: string; count: number }
+export interface RevisionStart { test_id: string; question_count: number; subjects: string[] }

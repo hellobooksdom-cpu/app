@@ -35,6 +35,7 @@ class CurrentAffair(BaseModel):
     body: str
     category: str  # "GS-2", "Prelims Pointer", ...
     priority: str  # must_read | important | useful | low
+    section: str = "National"  # National | International | Economy | Polity & Governance | Environment | Science & Tech | Sports & Awards | Editorial
     gs_tags: list[str] = []
     key_points: list[str] = []
     source: str = ""
@@ -120,6 +121,7 @@ class TestSeries(BaseModel):
     marks_per_q: float = 2.0
     negative: float = 0.66
     question_ids: list[str] = []
+    owner_id: str | None = None  # set for a student's personal revision test (hidden from catalog)
     created_at: datetime = Field(default_factory=_now)
 
 
@@ -160,6 +162,9 @@ class TestResult(BaseModel):
     wrong: int
     unattempted: int
     accuracy: float
+    rank: int = 1
+    participants: int = 1
+    percentile: int = 100
     review: list[ReviewItem]
     submitted_at: datetime = Field(default_factory=_now)
 
@@ -231,6 +236,7 @@ class MainsAnswerOut(BaseModel):
 
 class MentorChatRequest(BaseModel):
     message: str
+    lang: str = "en"
 
 
 class MentorMessage(BaseModel):
@@ -404,3 +410,24 @@ class AdminOverview(BaseModel):
     content: dict[str, int]
     most_missed: list[Bucket]
     signups: list[TrendPoint]
+
+
+class LeaderRow(BaseModel):
+    rank: int
+    name: str
+    score: float
+    max_score: float
+    is_me: bool = False
+
+
+class Leaderboard(BaseModel):
+    test_id: str
+    participants: int
+    rows: list[LeaderRow]
+    my_rank: int | None = None
+    my_percentile: int | None = None
+
+
+class SectionCount(BaseModel):
+    section: str
+    count: int

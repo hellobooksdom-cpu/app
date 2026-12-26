@@ -105,3 +105,32 @@ async def extract_questions_from_text(text: str) -> list[dict]:
     ).with_model(MODEL_PROVIDER, MODEL_NAME).with_params(max_tokens=12000)
     reply = await chat.send_message(UserMessage(text=f"PDF TEXT:\n{text}\n\nReturn only the JSON object."))
     return _extract_json(reply).get("questions", [])
+
+
+async def extract_questions_from_file(file_path: str, mime_type: str) -> list[dict]:
+    """Scanned / photographed papers: Gemini reads the file directly (attachments are Gemini-only)."""
+    from emergentintegrations.llm.chat import FileContentWithMimeType
+    chat = LlmChat(
+        api_key=os.environ["EMERGENT_LLM_KEY"],
+        session_id=f"pdf-scan-{uuid.uuid4()}",
+        system_message=PDF_SYSTEM,
+    ).with_model("gemini", "gemini-3-flash-preview")
+    msg = UserMessage(
+        text="This is a scanned or photographed question paper (may be English or Hindi). Read it (OCR) and return only the JSON object. Keep the original language of the questions.",
+        file_contents=[FileContentWithMimeType(mime_type=mime_type, file_path=file_path)],
+    )
+    return _extract_json(await chat.send_message(msg)).get("questions", [])
+
+
+async def translate_batch(texts: list[str], lang: str) -> list[str]:
+    target = {"hi": "Hindi (Devanagari script, the formal register used by UPSC Hindi-medium papers; keep standard terms like Article 280, GDP, RBI as commonly written in Hindi)"}[lang]
+    chat = LlmChat(
+        api_key=os.environ["EMERGENT_LLM_KEY"],
+        session_id=f"tr-{uuid.uuid4()}",
+        system_message=f"You translate UPSC study content into {target}. Preserve line breaks, numbering and statement structure exactly. Respond ONLY with a JSON object {{\"t\": [..translations in the same order..]}}.",
+    ).with_model("gemini", "gemini-3-flash-preview")
+    reply = await chat.send_message(UserMessage(text=json.dumps({"texts": texts}, ensure_ascii=False)))
+    out = _extract_json(reply).get("t", [])
+    if len(out) != len(texts):
+        raise ValueError("translation count mismatch")
+    return [str(x) for x in out]

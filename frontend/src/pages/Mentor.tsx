@@ -7,6 +7,7 @@ import type { MentorMessage } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { useLang } from "@/lib/lang";
 
 const QUICK_PROMPTS = [
   "Create a 30-day revision strategy for Polity",
@@ -52,6 +53,7 @@ function renderMarkdown(text: string) {
 
 export default function Mentor() {
   const queryClient = useQueryClient();
+  const lang = useLang();
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [pending, setPending] = useState<{ user: string; reply: string } | null>(null);
@@ -80,7 +82,7 @@ export default function Mentor() {
       const res = await fetch("/api/mentor/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, lang }),
       });
       if (res.status === 401) {
         toast.error("Sign in to chat with Kalam Sir");

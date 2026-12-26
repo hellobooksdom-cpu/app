@@ -24,6 +24,7 @@ const CA_FIELDS: Field[] = [
   { key: "date", label: "Date (YYYY-MM-DD)", type: "text", required: true },
   { key: "category", label: "Category (GS-1/2/3/4, Prelims Pointer)", type: "text", required: true },
   { key: "priority", label: "Priority", type: "select", choices: ["must_read", "important", "useful", "low"] },
+  { key: "section", label: "News section", type: "select", choices: ["National", "International", "Economy", "Polity & Governance", "Environment", "Science & Tech", "Sports & Awards", "Editorial"] },
   { key: "summary", label: "Summary", type: "textarea", required: true },
   { key: "body", label: "Full article (blank line = new paragraph)", type: "textarea", required: true },
   { key: "key_points", label: "Key points", type: "lines" },
@@ -232,10 +233,10 @@ function PdfImporter() {
       <div className={card + " text-center"}>
         <FileUp className="mx-auto size-10 text-sky-500" />
         <h3 className="mt-3 font-heading text-2xl">PDF → Test converter</h3>
-        <p className="mx-auto mt-1 max-w-lg text-sm text-slate-500">Upload a question paper or notes PDF (text-based, ≤20 MB). AI extracts MCQs with answers & explanations — review, edit, then publish as a timed test.</p>
+        <p className="mx-auto mt-1 max-w-lg text-sm text-slate-500">Upload a question paper or notes — text PDF, scanned PDF, or a phone photo (jpg/png, ≤20 MB). AI reads it (OCR for scans) and extracts MCQs with answers & explanations — review, edit, then publish as a timed test.</p>
         <label className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full bg-sky-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-sky-700">
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <FileUp className="size-4" />} {busy ? "Reading PDF with AI (up to a minute)…" : "Choose PDF"}
-          <input type="file" accept="application/pdf" className="hidden" data-testid="pdf-import-input" disabled={busy} onChange={(e) => void pick(e.target.files?.[0])} />
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <FileUp className="size-4" />} {busy ? "Reading PDF with AI (up to a minute)…" : "Choose PDF or photo"}
+          <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="hidden" data-testid="pdf-import-input" disabled={busy} onChange={(e) => void pick(e.target.files?.[0])} />
         </label>
       </div>
       {draft && (
@@ -319,7 +320,7 @@ export default function Admin() {
         <TabsContent value="overview" className="mt-6"><Overview /></TabsContent>
         <TabsContent value="site" className="mt-6"><SiteEditor /></TabsContent>
         <TabsContent value="pdf" className="mt-6"><PdfImporter /></TabsContent>
-        <TabsContent value="ca" className="mt-6"><CrudSection collection="current_affairs" title="Current Affairs" fields={CA_FIELDS} display={(r) => ({ primary: String(r.title), secondary: `${r.date} · ${r.priority} · ${(r.media as unknown[]).length} media` })} /></TabsContent>
+        <TabsContent value="ca" className="mt-6"><CrudSection collection="current_affairs" title="Current Affairs" fields={CA_FIELDS} display={(r) => ({ primary: String(r.title), secondary: `${r.date} · ${r.section ?? ""} · ${r.priority} · ${(r.media as unknown[]).length} media` })} /></TabsContent>
         <TabsContent value="questions" className="mt-6"><CrudSection collection="questions" title="Questions" fields={Q_FIELDS} display={(r) => ({ primary: String(r.question_text), secondary: `${r.id} · ${r.kind} · ${r.subject} · ${r.year ?? ""} · ans ${r.answer_key}` })} /></TabsContent>
         <TabsContent value="tests" className="mt-6"><CrudSection collection="tests" title="Tests" fields={TEST_FIELDS} display={(r) => ({ primary: String(r.title), secondary: `${(r.question_ids as string[]).length} Qs · ${r.duration_mins} min · ${r.kind}` })} /></TabsContent>
         <TabsContent value="mains" className="mt-6"><CrudSection collection="mains_questions" title="Mains Questions" fields={MAINS_FIELDS} display={(r) => ({ primary: String(r.question_text), secondary: `${r.date} · ${r.paper} · ${r.marks} marks` })} /></TabsContent>

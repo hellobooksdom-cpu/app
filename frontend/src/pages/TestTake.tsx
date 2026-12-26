@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Flag, Timer } from "lucide-react";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import type { QuestionPublic, TestDetail, TestResult } from "@/lib/types";
 import { PageLoader } from "@/components/AppShell";
+import { useLang, withLang } from "@/lib/lang";
+import Leaderboard from "@/components/Leaderboard";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,11 +21,11 @@ import { cn } from "@/lib/utils";
 
 export default function TestTake() {
   const { testId } = useParams<{ testId: string }>();
-  const navigate = useNavigate();
+  const lang = useLang();
 
   const detail = useQuery({
-    queryKey: ["tests", testId],
-    queryFn: () => apiGet<TestDetail>(`/tests/${testId}`),
+    queryKey: ["tests", testId, lang],
+    queryFn: () => apiGet<TestDetail>(withLang(`/tests/${testId}`, lang)),
   });
 
   const [current, setCurrent] = useState(0);
@@ -129,6 +131,8 @@ export default function TestTake() {
             </button>
           </div>
         </div>
+
+        <Leaderboard testId={result.test_id} rank={result.rank} participants={result.participants} percentile={result.percentile} />
 
         <section className="space-y-4" data-testid="result-review">
           <h2 className="font-heading text-2xl text-slate-900">Solutions & Review</h2>

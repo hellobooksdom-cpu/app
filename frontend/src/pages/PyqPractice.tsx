@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ArrowRight, CheckCircle2, RefreshCw, XCircle } from "lucide-react";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import type { AttemptResult, QuestionPublic } from "@/lib/types";import Mcq from "@/components/Mcq";
+import { useLang, withLang } from "@/lib/lang";
 import { PageLoader } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,7 @@ export default function PyqPractice() {
   const [subject, setSubject] = useState<string | null>(null);
   const [year, setYear] = useState<number | null>(null);
   const [difficulty, setDifficulty] = useState<string | null>(null);
+  const lang = useLang();
   const [session, setSession] = useState<{ correct: number; total: number }>({ correct: 0, total: 0 });
 
   const params = new URLSearchParams();
@@ -23,13 +25,13 @@ export default function PyqPractice() {
   if (difficulty) params.set("difficulty", difficulty);
 
   const question = useQuery({
-    queryKey: ["pyq-next", subject, year, difficulty],
-    queryFn: () => apiGet<QuestionPublic>(`/questions/next?${params.toString()}`),
+    queryKey: ["pyq-next", subject, year, difficulty, lang],
+    queryFn: () => apiGet<QuestionPublic>(withLang(`/questions/next?${params.toString()}`, lang)),
   });
 
   const attempt = useMutation({
     mutationFn: (selected: string) =>
-      apiPost<AttemptResult>(`/questions/${question.data!.id}/attempt`, { selected }),
+      apiPost<AttemptResult>(withLang(`/questions/${question.data!.id}/attempt`, lang), { selected }),
     onSuccess: (res) => {
       setSession((s) => ({ correct: s.correct + (res.correct ? 1 : 0), total: s.total + 1 }));
       if (res.correct) toast.success(`Correct! +${res.xp_gained} XP`);

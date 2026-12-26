@@ -364,6 +364,53 @@ CA_ARTICLES = [
          key_points=["India crosses 90 Ramsar sites — largest network in Asia", "Ramsar = 'wise use', not absolute exclusion", "Administered via State Wetland Authorities, Rules 2017"]),
 ]
 
+SECTION_OF = {"ca-001": "International", "ca-002": "Science & Tech", "ca-003": "Polity & Governance",
+              "ca-004": "Economy", "ca-005": "Environment", "ca-006": "Environment"}
+
+MORE_CA = [
+    dict(id="ca-007", date=d(0), priority="must_read", section="Economy", category="GS-3", gs_tags=["GS-3", "Prelims Pointer"], source="RBI / PIB",
+         title="RBI holds repo rate, shifts stance to 'neutral' as inflation cools",
+         summary="The Monetary Policy Committee kept the repo rate unchanged and moved its stance to neutral, signalling room for easing as CPI inflation settles inside the 2–6% tolerance band.",
+         body="The six-member Monetary Policy Committee voted to hold the policy repo rate and changed its stance from 'withdrawal of accommodation' to 'neutral'. Headline CPI inflation has stayed within the 4% ± 2% target band for several months, helped by softer food prices.\n\nThe RBI also retained its GDP growth projection and flagged global commodity volatility as the key upside risk to inflation.\n\nPrelims pointer: the MPC is a statutory body under the RBI Act, 1934 (amended 2016); the inflation target is set by the Government in consultation with the RBI every five years.",
+         key_points=["Repo rate unchanged; stance moved to neutral", "Inflation target: 4% CPI with ±2% band", "MPC: statutory, 6 members, Governor has casting vote"], media=[]),
+    dict(id="ca-008", date=d(0), priority="important", section="National", category="GS-2", gs_tags=["GS-2"], source="PIB",
+         title="One Nation One Election: JPC begins clause-by-clause review of simultaneous polls Bills",
+         summary="The Joint Parliamentary Committee on simultaneous elections began clause-by-clause scrutiny of the Constitution (129th Amendment) Bill and the Union Territories Laws (Amendment) Bill.",
+         body="The JPC examining simultaneous elections to the Lok Sabha and State Assemblies began clause-by-clause scrutiny. The Bill proposes inserting Article 82A and amending Articles 83, 172 and 327.\n\nMains angles: federalism concerns, cost and governance-continuity arguments, the Kovind Committee's recommendations, and the question of mid-term dissolution.\n\nPrelims pointer: the proposal does not cover local bodies in the first phase.",
+         key_points=["Proposed new Article 82A", "Amends Articles 83, 172, 327", "Based on Ram Nath Kovind Committee report"], media=[]),
+    dict(id="ca-009", date=d(1), priority="important", section="International", category="GS-2", gs_tags=["GS-2"], source="MEA",
+         title="India and EU conclude key chapter of Free Trade Agreement talks",
+         summary="India and the European Union closed negotiations on several chapters of the long-pending FTA, including customs facilitation and SMEs, while market access for autos and wine remains open.",
+         body="Negotiators from India and the EU concluded chapters on customs and trade facilitation, SMEs and dispute settlement. Talks on market access for automobiles, wines and spirits, and on the EU's Carbon Border Adjustment Mechanism (CBAM), continue.\n\nThe FTA is negotiated alongside an Investment Protection Agreement and a Geographical Indications agreement.\n\nMains: assess CBAM's impact on Indian steel and aluminium exporters.",
+         key_points=["Chapters closed: customs, SMEs, dispute settlement", "Open: autos, wine, CBAM", "Parallel IPA and GI agreements"], media=[]),
+    dict(id="ca-010", date=d(1), priority="useful", section="Sports & Awards", category="Prelims Pointer", gs_tags=["Prelims Pointer"], source="PIB",
+         title="National Sports Awards announced; Khel Ratna for four athletes",
+         summary="The Ministry of Youth Affairs and Sports announced the Major Dhyan Chand Khel Ratna and Arjuna Awards, with the Khel Ratna going to four athletes across chess, hockey, para-athletics and shooting.",
+         body="The Major Dhyan Chand Khel Ratna Award, India's highest sporting honour, was conferred on four athletes. Arjuna Awards went to 32 sportspersons, and Dronacharya Awards to coaches.\n\nPrelims pointer: the Khel Ratna was renamed after Major Dhyan Chand in 2021; the Maulana Abul Kalam Azad Trophy goes to the best-performing university.",
+         key_points=["Khel Ratna renamed after Dhyan Chand in 2021", "MAKA Trophy: best university in sports", "Dronacharya: coaches; Arjuna: consistent performance"], media=[]),
+    dict(id="ca-011", date=d(2), priority="must_read", section="Editorial", category="GS-4", gs_tags=["GS-4", "GS-2"], source="The Indian Express (Editorial)",
+         title="Editorial: Civil services need integrity systems, not just integrity pledges",
+         summary="Lateral entry debates miss the larger point — India's civil services need institutional integrity architecture: asset disclosure that is verified, protected whistle-blowing, and performance-linked postings.",
+         body="Integrity in public service is often framed as a personal virtue. The editorial argues it must also be a system property: verified asset declarations, functioning Lokpal benches, a strengthened Whistle Blowers Protection Act and transparent transfer policies.\n\nFor GS-4: link to the Nolan principles, the 2nd ARC's 4th report on ethics in governance, and the case for a code of ethics distinct from a code of conduct.\n\nUse in essays: 'Character is the highest ornament' — but institutions are its scaffolding.",
+         key_points=["Integrity as system design, not only personal virtue", "2nd ARC 4th Report: Ethics in Governance", "Nolan's seven principles of public life"], media=[]),
+    dict(id="ca-012", date=d(3), priority="useful", section="Science & Tech", category="GS-3", gs_tags=["GS-3"], source="DST / PIB",
+         title="National Quantum Mission funds first quantum communication testbed",
+         summary="Under the National Quantum Mission, DST funded a 500-km quantum key distribution testbed linking two research hubs — a step toward secure government communications.",
+         body="The National Quantum Mission (2023–31, ₹6,003 crore) funded India's first long-distance QKD testbed. The mission has four thematic hubs: computing, communication, sensing & metrology, and materials & devices.\n\nPrelims pointer: QKD relies on the no-cloning theorem — any eavesdropping disturbs the quantum state and is detectable.",
+         key_points=["NQM: 2023–31, ₹6,003 crore, 4 T-Hubs", "QKD security from the no-cloning theorem", "Target: 50–1000 physical-qubit computers"], media=[]),
+    dict(id="ca-013", date=d(4), priority="important", section="Polity & Governance", category="GS-2", gs_tags=["GS-2", "Prelims Pointer"], source="Supreme Court / The Hindu",
+         title="Supreme Court: Governor cannot sit indefinitely on Bills passed by the Assembly",
+         summary="The Supreme Court held that a Governor must act on Bills within a reasonable time under Article 200 and cannot exercise a 'pocket veto', setting timelines for assent, return or reservation.",
+         body="In a ruling on a State's petition, the Court held that under Article 200 the Governor has three options — assent, withhold and return, or reserve for the President — and must exercise them within a reasonable time. Withholding assent without returning the Bill is not permitted.\n\nMains angle: cooperative federalism, the Sarkaria and Punchhi Commission recommendations on the Governor's role.",
+         key_points=["Article 200: assent / return / reserve", "No 'pocket veto' for Governors", "Sarkaria & Punchhi on Governor's role"], media=[]),
+    dict(id="ca-014", date=d(6), priority="low", section="National", category="GS-1", gs_tags=["GS-1"], source="Ministry of Culture",
+         title="Three Indian sites added to UNESCO's tentative World Heritage list",
+         summary="India added three cultural sites to UNESCO's tentative list, a prerequisite for future nomination, taking its tentative entries past 60.",
+         body="The Archaeological Survey of India submitted three sites for UNESCO's tentative list. A site must be on the tentative list for at least a year before a full nomination dossier is considered by the World Heritage Committee.\n\nPrelims pointer: India has 43 inscribed World Heritage Sites (35 cultural, 7 natural, 1 mixed — Khangchendzonga).",
+         key_points=["Tentative list precedes nomination", "Khangchendzonga: India's only mixed site", "World Heritage Committee decides inscription"], media=[]),
+]
+
+
 MAINS_QUESTIONS = [
     dict(id="mq-001", date=d(0), paper="GS-2", subject="Polity", topic="Fiscal Federalism", directive="Examine", marks=15, word_limit=250,
          question_text="Examine the role of the Finance Commission in maintaining fiscal federalism in India. How do its recommendations balance the demands of equity and efficiency in tax devolution?"),
@@ -412,6 +459,14 @@ async def main() -> None:
         print(f"seed: inserted {len(CA_ARTICLES)} current-affair articles")
     else:
         print("seed: current affairs already present, skipping")
+    for cid, sec in SECTION_OF.items():
+        await db.current_affairs.update_one({"id": cid, "section": {"$exists": False}}, {"$set": {"section": sec}})
+    added = 0
+    for art in MORE_CA:
+        if not await db.current_affairs.find_one({"id": art["id"]}):
+            await db.current_affairs.insert_one({**art, "created_at": datetime.now(timezone.utc)})
+            added += 1
+    print(f"seed: news sections backfilled, {added} more articles added")
 
     if await db.mains_questions.count_documents({}) == 0:
         await db.mains_questions.insert_many(MAINS_QUESTIONS)

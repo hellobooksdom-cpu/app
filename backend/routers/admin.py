@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from lib.ai import extract_questions_from_text
+from lib.ai import extract_questions_from_file, extract_questions_from_text
 from lib.auth import require_admin
 from lib.dates import today_iso
 from lib.db import db
@@ -157,19 +157,33 @@ def _pdf_text(data: bytes) -> tuple[str, int]:
 
 @router.post("/pdf-import", response_model=PdfDraft)
 async def pdf_import(file: UploadFile = File(...)):
+    """Text PDFs → fast text extraction; scanned PDFs and photos (jpg/png/webp) → Gemini OCR."""
+    import os as _os
+    import tempfile
     data = await file.read()
-    if not (file.filename or "").lower().endswith(".pdf"):
-        raise HTTPException(415, "upload a .pdf file")
+    name = (file.filename or "upload").lower()
+    ext = name.rsplit(".", 1)[-1] if "." in name else ""
+    if ext not in ("pdf", "jpg", "jpeg", "png", "webp"):
+        raise HTTPException(415, "upload a PDF or a photo (jpg / png / webp) of the question paper")
     if len(data) > 20 * 1024 * 1024:
-        raise HTTPException(413, "PDF too large (20 MB max)")
+        raise HTTPException(413, "file too large (20 MB max)")
+    text, pages = "", 1
+    if ext == "pdf":
+        try:
+            text, pages = await run_in_threadpool(_pdf_text, data)
+        except Exception as exc:
+            raise HTTPException(422, f"could not read this PDF: {exc}") from exc
     try:
-        text, pages = await run_in_threadpool(_pdf_text, data)
-    except Exception as exc:
-        raise HTTPException(422, f"could not read this PDF: {exc}") from exc
-    if len(text.strip()) < 40:
-        raise HTTPException(422, "no selectable text found — scanned image PDFs are not supported yet")
-    try:
-        raw = await extract_questions_from_text(text[:24000])
+        if len(text.strip()) >= 200:
+            raw = await extract_questions_from_text(text[:24000])
+        else:  # scanned PDF or photo — OCR with Gemini
+            with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as tmp:
+                tmp.write(data)
+                tmp_path = tmp.name
+            try:
+                raw = await extract_questions_from_file(tmp_path, MIME_TYPES[ext])
+            finally:
+                _os.unlink(tmp_path)
     except Exception as exc:
         raise HTTPException(502, f"AI extraction failed: {exc}") from exc
     questions: list[PdfDraftQuestion] = []

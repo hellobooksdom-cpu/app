@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from lib.ai import generate_question
 from lib.auth import add_xp, current_user, require_user, touch_activity
 from lib.db import db
+from lib.i18n import translate_docs
 from models.content import (
     AttemptCreate,
     AttemptResult,
@@ -45,6 +46,7 @@ async def next_question(
     subject: str | None = None,
     year: int | None = None,
     difficulty: str | None = None,
+    lang: str | None = None,
     user: dict | None = Depends(current_user),
 ):
     """Serve one unseen question, freshest PYQ first; seen questions only recycle after exhaustion."""
@@ -68,11 +70,13 @@ async def next_question(
         docs = await db.questions.find(query).sort("year", -1).to_list(1000)
     if not docs:
         raise HTTPException(status_code=404, detail="no questions match this filter")
-    return QuestionPublic(**docs[0])
+    first = docs[0]
+    await translate_docs([first], ["question_text", "options", "topic"], lang)
+    return QuestionPublic(**first)
 
 
 @router.post("/questions/{question_id}/attempt", response_model=AttemptResult)
-async def attempt_question(question_id: str, input: AttemptCreate, user: dict = Depends(require_user)):
+async def attempt_question(question_id: str, input: AttemptCreate, lang: str | None = None, user: dict = Depends(require_user)):
     question = await db.questions.find_one({"id": question_id})
     if not question:
         raise HTTPException(status_code=404, detail="question not found")
@@ -105,6 +109,7 @@ async def attempt_question(question_id: str, input: AttemptCreate, user: dict = 
             total += 1
     community = {k: round(v * 100 / total) if total else 0 for k, v in counts.items()}
 
+    await translate_docs([question], ["explanation", "trap_note"], lang)
     return AttemptResult(
         correct=correct,
         answer_key=question["answer_key"],
@@ -165,3 +170,44 @@ async def examiner_generate(input: ExaminerRequest, user: dict = Depends(require
 async def my_generated(user: dict = Depends(require_user)):
     docs = await db.questions.find({"created_by": user["id"]}).sort("created_at", -1).to_list(20)
     return [Question(**d) for d in docs]
+
+
+# --- One-tap weak-topic revision test ---
+
+@router.post("/revision/start")
+async def start_revision(size: int = 10, user: dict = Depends(require_user)):
+    """Build a personal test from the student's weakest subjects: wrong answers first, then unseen."""
+    from models.content import TestSeries
+    attempts = await db.attempts.find({"user_id": user["id"]}).to_list(5000)
+    if not attempts:
+        raise HTTPException(422, "attempt a few PYQs first so we can find your weak topics")
+    qmap = {q["id"]: q async for q in db.questions.find({"id": {"$in": list({a["question_id"] for a in attempts})}}, {"id": 1, "subject": 1, "topic": 1})}
+    stat: dict[str, list[int]] = {}
+    wrong_ids: list[str] = []
+    for a in sorted(attempts, key=lambda x: x["created_at"], reverse=True):
+        q = qmap.get(a["question_id"])
+        if not q:
+            continue
+        s_ = stat.setdefault(q["subject"], [0, 0])
+        s_[0] += 1
+        s_[1] += 1 if a["is_correct"] else 0
+        if not a["is_correct"] and a["question_id"] not in wrong_ids:
+            wrong_ids.append(a["question_id"])
+    weak = [k for k, v in sorted(stat.items(), key=lambda kv: kv[1][1] / kv[1][0])][:3]
+    seen = {a["question_id"] for a in attempts}
+    picked = wrong_ids[:size]
+    if len(picked) < size:
+        fresh = await db.questions.find({"subject": {"$in": weak}, "id": {"$nin": list(seen) + picked}, "kind": {"$in": ["pyq", "ca"]}}, {"id": 1}).to_list(size)
+        picked += [q["id"] for q in fresh][: size - len(picked)]
+    if len(picked) < size:
+        more = await db.questions.find({"subject": {"$in": weak}, "id": {"$nin": picked}, "kind": {"$in": ["pyq", "ca"]}}, {"id": 1}).to_list(size)
+        picked += [q["id"] for q in more][: size - len(picked)]
+    if not picked:
+        raise HTTPException(422, "no revision questions available yet")
+    test = TestSeries(
+        title=f"Revision: {', '.join(weak)}", description="Auto-built from your weakest topics — previously missed questions first.",
+        subject=weak[0] if weak else "Mixed", kind="revision", duration_mins=max(5, round(len(picked) * 1.2)),
+        question_ids=picked, owner_id=user["id"],
+    )
+    await db.tests.insert_one(test.model_dump())
+    return {"test_id": test.id, "question_count": len(picked), "subjects": weak}

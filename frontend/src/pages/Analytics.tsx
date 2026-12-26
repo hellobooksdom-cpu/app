@@ -6,6 +6,7 @@ import {
 import { apiGet } from "@/lib/api";
 import type { Bucket, StudentAnalytics } from "@/lib/types";
 import { PageLoader } from "@/components/AppShell";
+import RevisionButton from "@/components/RevisionButton";
 
 const card = "rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)]";
 
@@ -39,7 +40,10 @@ export default function Analytics() {
     <div className="space-y-6" data-testid="analytics-page">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-700">Performance Analytics</p>
-        <h1 className="mt-2 font-heading text-4xl tracking-tight text-slate-900">Know exactly where marks leak.</h1>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-heading text-4xl tracking-tight text-slate-900">Know exactly where marks leak.</h1>
+          <RevisionButton />
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {tiles.map(([l, v]) => (

@@ -3,6 +3,7 @@ import { Link, NavLink } from "react-router-dom";
 import { Flame, LogOut, Menu, Zap } from "lucide-react";
 import { useMe } from "@/hooks/useMe";
 import { endSession } from "@/lib/session";
+import { setLang, t, useLang } from "@/lib/lang";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -41,6 +42,7 @@ export function Logo({ light = false }: { light?: boolean }) {
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const { data: me } = useMe();
+  const lang = useLang();
   const items = me?.role === "admin" ? [...NAV, { to: "/admin", label: "Admin", testid: "nav-link-admin" }] : NAV;
   return (
     <nav className="flex flex-col gap-1 xl:flex-row xl:items-center xl:gap-0.5">
@@ -58,10 +60,25 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             }`
           }
         >
-          {item.label}
+          {t(item.label, lang)}
         </NavLink>
       ))}
     </nav>
+  );
+}
+
+export function LangToggle() {
+  const lang = useLang();
+  return (
+    <button
+      data-testid="lang-toggle"
+      onClick={() => setLang(lang === "hi" ? "en" : "hi")}
+      title="Hindi Medium mode"
+      className="flex items-center rounded-full border border-slate-200 bg-white p-0.5 text-xs font-semibold"
+    >
+      <span className={`rounded-full px-2 py-1 transition-colors ${lang === "en" ? "bg-sky-600 text-white" : "text-slate-500"}`}>EN</span>
+      <span className={`rounded-full px-2 py-1 transition-colors ${lang === "hi" ? "bg-sky-600 text-white" : "text-slate-500"}`}>हिं</span>
+    </button>
   );
 }
 
@@ -129,6 +146,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <NavLinks />
         </div>
         <div className="flex items-center gap-2">
+          <LangToggle />
           <UserPill />
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger
